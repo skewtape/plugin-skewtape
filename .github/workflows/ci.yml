@@ -3,6 +3,7 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -33,6 +34,10 @@ jobs:
 
       - name: Unit tests
         run: bun test
+
+      # Reads the pinned sample from the live route: one download of 8 MB.
+      - name: Network test
+        run: SKEWTAPE_NETWORK=1 bun test src/__tests__/readme.test.ts
 
       - name: Types
         run: bun run typecheck
