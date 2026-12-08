@@ -24,9 +24,29 @@ const SAMPLE_URL = (date: string) =>
 const LATEST_URL = "https://api.skewtape.com/sample/latest";
 const USER_AGENT = "plugin-skewtape (https://skewtape.com)";
 
+// The samples read in this process, by date and sha256: an action that runs again reads the one it has.
+// A fetch that fails is not kept, so the next call tries again.
+const samples = new Map<string, Promise<Sample>>();
+
+export function clearSampleCache(): void {
+  samples.clear();
+}
+
 // Download the sample of a date (the zip, once per process), check it against sha256 and its files
 // against CHECKSUMS.sha256, and read its Parquet files.
-export async function fetchSample(date = PINNED_DATE, sha256: string | null = PINNED_SHA256): Promise<Sample> {
+export function fetchSample(date = PINNED_DATE, sha256: string | null = PINNED_SHA256): Promise<Sample> {
+  const key = `${date}|${sha256}`;
+  const known = samples.get(key);
+  if (known) return known;
+  const reading = downloadSample(date, sha256).catch((error: unknown) => {
+    samples.delete(key);
+    throw error;
+  });
+  samples.set(key, reading);
+  return reading;
+}
+
+async function downloadSample(date: string, sha256: string | null): Promise<Sample> {
   const response = await fetch(SAMPLE_URL(date), { headers: { "User-Agent": USER_AGENT } });
   if (response.status === 404) throw new SampleError(`no sample for ${date}: samples are not kept for ever`);
   if (!response.ok) throw new SampleError(`the sample of ${date} could not be fetched: HTTP ${response.status}`);

@@ -8,11 +8,12 @@ import type { IAgentRuntime, Memory, State } from "@elizaos/core";
 import { backtestAction } from "../actions/backtestAcrossVenues";
 import { sampleProvider } from "../providers/sampleProvider";
 import { skewtapePlugin } from "../plugin";
-import { fetchSample, PINNED_DATE } from "../sample";
+import { clearSampleCache, fetchSample, PINNED_DATE } from "../sample";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
+  clearSampleCache(); // a sample read in one test is not the next test's
 });
 
 const runtime = {} as IAgentRuntime;

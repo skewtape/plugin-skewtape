@@ -5,11 +5,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { unzipSync, zipSync } from "fflate";
 import { SampleError } from "../checksums";
-import { fetchSample, newestSampleDate } from "../sample";
+import { clearSampleCache, fetchSample, newestSampleDate } from "../sample";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
+  clearSampleCache();
 });
 
 const answer = (response: Response) => {
@@ -58,4 +59,38 @@ test("a name that only contains two dots is not an entry that leaves its folder"
   answer(new Response(zipWith({ "skewtape-sample-2026-01-02/notes..txt": new Uint8Array([1]) })));
   const sample = await fetchSample("2026-01-02", null);
   expect(sample.events.length).toBe(3);
+});
+
+test("two calls make one download, and each reads the same sample", async () => {
+  let downloads = 0;
+  globalThis.fetch = (async () => {
+    downloads += 1;
+    return new Response(FIXTURE_ZIP);
+  }) as unknown as typeof fetch;
+  const [first, second] = await Promise.all([fetchSample("2026-01-02", null), fetchSample("2026-01-02", null)]);
+  const third = await fetchSample("2026-01-02", null);
+  expect(downloads).toBe(1);
+  expect(second).toBe(first);
+  expect(third).toBe(first);
+});
+
+test("a sample is kept by its date and its sha256 together", async () => {
+  let downloads = 0;
+  globalThis.fetch = (async () => {
+    downloads += 1;
+    return new Response(FIXTURE_ZIP);
+  }) as unknown as typeof fetch;
+  await fetchSample("2026-01-02", null);
+  await fetchSample("2026-01-03", null);
+  expect(downloads).toBe(2);
+});
+
+test("a download that fails is not kept: the next call tries again", async () => {
+  const answers = [() => new Response("down", { status: 503 }), () => new Response(FIXTURE_ZIP)];
+  let downloads = 0;
+  globalThis.fetch = (async () => answers[downloads++]()) as unknown as typeof fetch;
+  await expect(fetchSample("2026-01-02", null)).rejects.toThrow("HTTP 503");
+  const sample = await fetchSample("2026-01-02", null);
+  expect(sample.events.length).toBe(3);
+  expect(downloads).toBe(2);
 });
