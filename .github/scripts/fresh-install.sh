@@ -11,16 +11,7 @@ work=$(mktemp -d)
 
 # 1. The package: build, pack, install the tarball into a clean project, and load the plugin from it.
 (cd "$repo" && bun install --frozen-lockfile && bun run build && npm pack --pack-destination "$work")
-mkdir "$work/project"
-cd "$work/project"
-npm init -y > /dev/null
-npm install --no-audit --no-fund "$work"/plugin-skewtape-*.tgz
-node --input-type=module -e "
-import plugin from 'plugin-skewtape';
-const ok = plugin.name === 'plugin-skewtape' && plugin.actions[0].name === 'SKEWTAPE_BACKTEST_ACROSS_VENUES' && plugin.providers[0].name === 'SKEWTAPE_SAMPLE';
-if (!ok) process.exit(1);
-console.log('loaded', plugin.name);
-"
+bash "$repo/.github/scripts/pack-check.sh" "$work"/skewtape-plugin-skewtape-*.tgz
 
 # 2. The README's commands, as written, in a fresh copy of what is committed.
 mkdir "$work/clone"

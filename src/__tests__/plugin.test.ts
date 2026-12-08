@@ -2,8 +2,10 @@
 // No network: fetch is replaced, and the sample is a made-up zip (fixtures/), not the real one: the files of
 // langchain-skewtape's tests/unit_tests/fixture.py, ZSTD compressed as the real sample's are, with CHECKSUMS.sha256.
 
-import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { IAgentRuntime, Memory, State } from "@elizaos/core";
 import { backtestAction } from "../actions/backtestAcrossVenues";
 import { sampleProvider } from "../providers/sampleProvider";
@@ -11,9 +13,20 @@ import { skewtapePlugin } from "../plugin";
 import { clearSampleCache, fetchSample, PINNED_DATE } from "../sample";
 
 const realFetch = globalThis.fetch;
+const realCacheHome = process.env.XDG_CACHE_HOME;
+let cacheDir = "";
+beforeEach(() => {
+  // Each test has a cache folder of its own, and the default one is that folder too: nothing is written to
+  // the user's own.
+  cacheDir = mkdtempSync(join(tmpdir(), "plugin-skewtape-plugin-test-"));
+  process.env.XDG_CACHE_HOME = cacheDir;
+});
 afterEach(() => {
   globalThis.fetch = realFetch;
   clearSampleCache(); // a sample read in one test is not the next test's
+  if (realCacheHome === undefined) delete process.env.XDG_CACHE_HOME;
+  else process.env.XDG_CACHE_HOME = realCacheHome;
+  rmSync(cacheDir, { recursive: true, force: true });
 });
 
 const runtime = {} as IAgentRuntime;
@@ -24,7 +37,7 @@ const answer = (response: Response) => {
 };
 
 describe("the action", () => {
-  const action = backtestAction(() => fetchSample("2026-01-02", null));
+  const action = backtestAction(() => fetchSample("2026-01-02", null, cacheDir));
 
   test("it is named and described for the agent", () => {
     expect(action.name).toBe("SKEWTAPE_BACKTEST_ACROSS_VENUES");

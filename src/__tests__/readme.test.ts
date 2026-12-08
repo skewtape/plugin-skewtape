@@ -33,7 +33,7 @@ describe("the README", () => {
 async function routeLive(): Promise<boolean> {
   if (process.env.SKEWTAPE_NETWORK !== "1") return false;
   try {
-    const url = (process.env.SKEWTAPE_SAMPLE_URL ?? "https://api.skewtape.com/sample/{date}").replace("{date}", PINNED_DATE);
+    const url = (process.env.SKEWTAPE_SAMPLE_URL ?? "https://api.skewtape.com/sample/{date}").replaceAll("{date}", PINNED_DATE);
     const response = await fetch(url, { redirect: "manual" });
     return response.status !== 404;
   } catch {
