@@ -33,6 +33,18 @@ describe("runBacktest", () => {
     expect(byEvent.has("E2")).toBe(false); // does not resolve alike
   });
 
+  test("a fee row that starts late leaves the after-fee figures empty", () => {
+    // Polymarket's row starts at hour 1: hour 0 has no fee, so the link's after-fee figure is empty, not the
+    // median of the hours that have one.
+    const sample = syntheticSample();
+    sample.fees.find((f) => f.category === "sports")!.effective_from = Date.UTC(2026, 0, 1, 1);
+    const r = runBacktest(sample);
+    const e1 = r.byLink.find((l) => l.event_id === "E1");
+    expect(e1?.fee_unknown).toBe("polymarket");
+    expect(Number.isNaN(e1?.median_gap_after_fees)).toBe(true);
+    expect(r.linksEveryFeeKnown).toBe(0);
+  });
+
   test("no carry counts traded hours only", () => {
     const r = runBacktest(syntheticSample(), 0);
     expect([r.linkHours, r.carriedLinkHours]).toEqual([6, 0]);
