@@ -1,7 +1,7 @@
 // Made with skewtape (https://skewtape.com). The closed forms below are worked by hand.
 
 import { describe, expect, test } from "bun:test";
-import { formatReport, runBacktest } from "../backtest";
+import { formatReport, runBacktest, type FeeRow } from "../backtest";
 import { syntheticSample } from "./fixture";
 
 // E1: Kalshi Yes 0.40 (its No 0.60), Polymarket Yes 0.45 and No 0.55.
@@ -65,5 +65,41 @@ describe("runBacktest", () => {
       "links resolving alike with common hours: 2; hours: 18 (12 with a carried price)",
       "across 1 links with every fee known: median gap 0.0500 before fees, 0.0208 after (1 links with a fee unknown, left out)",
     ]);
+  });
+});
+
+// A "*" fee row (Polymarket, 3%) prices the markets whose category has no row of their own, and no others.
+const STAR_GAP_AFTER = 1 - (0.95 + 0.07 * 0.4 * 0.6 + 0.03 * 0.55 * 0.45);
+const starRow = (): FeeRow => ({
+  venue: "polymarket", category: "*", effective_from: Date.UTC(2026, 0, 1), effective_to: null, formula: "quadratic",
+  rounding: "down", min_fee_micros: null, taker_params: { rate_micros: 30_000, round_step_micros: 10 }, maker_rebate_params: {},
+});
+
+describe("the star fee row", () => {
+  test("prices only the markets without a row of their own", () => {
+    const sample = syntheticSample();
+    sample.fees.push(starRow());
+    const byEvent = new Map(runBacktest(sample).byLink.map((l) => [l.event_id, l]));
+    // E1 keeps its own "sports" row; E3's "unlisted" category falls to the "*" row.
+    expect(byEvent.get("E1")?.median_gap_after_fees).toBeCloseTo(GAP_AFTER, 9);
+    expect(byEvent.get("E3")?.fee_unknown).toBe("");
+    expect(byEvent.get("E3")?.median_gap_after_fees).toBeCloseTo(STAR_GAP_AFTER, 9);
+  });
+
+  test("a withheld venue keeps its fees unknown even with a star row", () => {
+    // The manifest masks Polymarket's fee_category, so its hours cannot be matched to a row: the "*" row must
+    // not stand in for them, or every hour would carry a fee the sample never showed.
+    const sample = syntheticSample();
+    sample.fees.push(starRow());
+    sample.manifest.venues = sample.manifest.venues.map((v) =>
+      v.venue === "polymarket" ? { ...v, mask_fields: ["fee_category"] } : v,
+    );
+    for (const m of sample.markets) if (m.venue === "polymarket") m.fee_category = null;
+    const r = runBacktest(sample);
+    const byEvent = new Map(r.byLink.map((l) => [l.event_id, l]));
+    expect(byEvent.get("E1")?.fee_unknown).toBe("polymarket");
+    expect(byEvent.get("E3")?.fee_unknown).toBe("polymarket");
+    expect(Number.isNaN(byEvent.get("E1")?.median_gap_after_fees)).toBe(true);
+    expect([r.linksEveryFeeKnown, r.linksFeeUnknown]).toEqual([0, 2]);
   });
 });
