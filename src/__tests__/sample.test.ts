@@ -2,12 +2,12 @@
 // cache folder of its own.
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unzipSync, zipSync } from "fflate";
 import { SampleError, sha256Hex } from "../checksums";
-import { clearSampleCache, defaultCache, fetchSample, newestSampleDate } from "../sample";
+import { clearSampleCache, defaultCache, fetchSample, newestSampleDate, readSampleFolder } from "../sample";
 
 const realFetch = globalThis.fetch;
 let cache = "";
@@ -206,4 +206,15 @@ test("a new cache folder is private to its user", async () => {
   const fresh = join(cache, "fresh");
   await fetchSample("2026-01-02", null, fresh);
   expect(statSync(fresh).mode & 0o077).toBe(0);
+});
+
+test("a folder you unzipped yourself is checked against its listing before it is read", async () => {
+  const folder = join(cache, "by-hand");
+  mkdirSync(folder);
+  for (const [path, bytes] of Object.entries(unzipSync(FIXTURE_ZIP))) {
+    if (!path.endsWith("/")) writeFileSync(join(folder, path.split("/").slice(1).join("/")), bytes);
+  }
+  expect((await readSampleFolder(folder)).events.length).toBe(3);
+  writeFileSync(join(folder, "manifest.json"), "changed");
+  await expect(readSampleFolder(folder)).rejects.toThrow("manifest.json");
 });
