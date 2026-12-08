@@ -1,0 +1,92 @@
+// Made with skewtape (https://skewtape.com). The plugin level: the action, the provider, the plugin.
+// No network: fetch is replaced, and the sample is a made-up zip (fixtures/), not the real one: the files of
+// langchain-skewtape's tests/unit_tests/fixture.py, ZSTD compressed as the real sample's are, with CHECKSUMS.sha256.
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import type { IAgentRuntime, Memory, State } from "@elizaos/core";
+import { backtestAction } from "../actions/backtestAcrossVenues";
+import { sampleProvider } from "../providers/sampleProvider";
+import { skewtapePlugin } from "../plugin";
+import { fetchSample, PINNED_DATE } from "../sample";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+const runtime = {} as IAgentRuntime;
+const said = (text: string) => ({ content: { text } }) as unknown as Memory;
+const zip = readFileSync(new URL("./fixtures/skewtape-sample-2026-01-02.zip", import.meta.url));
+const answer = (response: Response) => {
+  globalThis.fetch = (async () => response) as unknown as typeof fetch;
+};
+
+describe("the action", () => {
+  const action = backtestAction(() => fetchSample("2026-01-02", null));
+
+  test("it is named and described for the agent", () => {
+    expect(action.name).toBe("SKEWTAPE_BACKTEST_ACROSS_VENUES");
+    expect(action.description).toContain("static, dated skewtape sample");
+    expect(action.examples?.[0]?.[1]?.content.actions).toEqual(["SKEWTAPE_BACKTEST_ACROSS_VENUES"]);
+  });
+
+  test("validate accepts a backtest request and refuses the rest", async () => {
+    for (const text of ["Backtest across venues on the skewtape sample.", "how do venues compare, a parity check?", "run a BACKTEST please"]) {
+      expect(await action.validate(runtime, said(text))).toBe(true);
+    }
+    for (const text of ["hello there", "what is the weather today?", ""]) {
+      expect(await action.validate(runtime, said(text))).toBe(false);
+    }
+    expect(await action.validate(runtime, { content: {} } as unknown as Memory)).toBe(false);
+  });
+
+  test("the handler reads the downloaded sample and returns the report", async () => {
+    answer(new Response(zip));
+    const result = await action.handler(runtime, said("backtest"), undefined as unknown as State);
+    expect(result?.success).toBe(true);
+    expect(result?.text?.split("\n")).toEqual([
+      "skewtape sample 2026-01-02 (static, dated): 2026-01-01 to 2026-01-02",
+      "matched events read: 3; resolving alike: 2",
+      "links resolving alike with common hours: 2; hours: 18 (12 with a carried price)",
+      "across 1 links with every fee known: median gap 0.0500 before fees, 0.0208 after (1 links with a fee unknown, left out)",
+    ]);
+  });
+
+  test("the handler says so when the download fails", async () => {
+    answer(new Response("Not Found", { status: 404 }));
+    const result = await action.handler(runtime, said("backtest"), undefined as unknown as State);
+    expect(result?.success).toBe(false);
+    expect(result?.text).toContain("The skewtape sample could not be read");
+    expect(result?.text).toContain("not kept for ever");
+  });
+
+  test("the handler refuses a zip that is not the pinned one", async () => {
+    answer(new Response(zip));
+    const pinned = backtestAction();
+    const result = await pinned.handler(runtime, said("backtest"), undefined as unknown as State);
+    expect(result?.success).toBe(false);
+    expect(result?.text).toContain("sha256 differs");
+  });
+});
+
+describe("the provider", () => {
+  test("it says which sample the agent has, in text, with no network call", async () => {
+    globalThis.fetch = (async () => {
+      throw new Error("the provider must not call the network");
+    }) as unknown as typeof fetch;
+    const result = await sampleProvider.get(runtime, said("hi"), {} as State);
+    expect(result.text).toContain(PINNED_DATE);
+    expect(result.text).toContain("static");
+    expect(result.text).toContain("no live prices");
+    expect(result.data).toEqual({ date: PINNED_DATE });
+  });
+});
+
+describe("the plugin", () => {
+  test("it lists the action and the provider by name", () => {
+    expect(skewtapePlugin.name).toBe("plugin-skewtape");
+    expect(skewtapePlugin.actions?.map((a) => a.name)).toEqual(["SKEWTAPE_BACKTEST_ACROSS_VENUES"]);
+    expect(skewtapePlugin.providers?.map((p) => p.name)).toEqual(["SKEWTAPE_SAMPLE"]);
+  });
+});
