@@ -34,13 +34,20 @@ export async function fetchSample(date = PINNED_DATE, sha256: string | null = PI
   if (sha256 !== null && sha256Hex(zip) !== sha256) {
     throw new SampleError(`the zip of ${date} is not the one this code was written against (sha256 differs)`);
   }
-  // Each file sits under one folder, skewtape-sample-DATE/.
+  // Each file sits under one folder, skewtape-sample-DATE/. An entry that would leave it refuses the whole
+  // zip, as the Python package's unzip does.
   const files: Record<string, Uint8Array> = {};
   for (const [path, bytes] of Object.entries(unzipSync(zip))) {
+    if (leavesItsFolder(path)) throw new SampleError(`${path} would leave the folder it is unzipped into`);
     const name = path.split("/").slice(1).join("/");
-    if (name && !name.includes("..")) files[name] = bytes;
+    if (name) files[name] = bytes;
   }
   return readSample(files);
+}
+
+// An absolute path, a drive letter, or a ".." segment (split on either slash).
+function leavesItsFolder(path: string): boolean {
+  return path.startsWith("/") || /^[A-Za-z]:/.test(path) || path.split(/[\\/]/).includes("..");
 }
 
 // Read a sample you unzipped yourself: the folder holding manifest.json and the Parquet files. For when
