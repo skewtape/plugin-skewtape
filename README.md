@@ -48,7 +48,13 @@ bun run build
 // src/character.ts
 export const character: Character = {
   name: "Eliza",
-  plugins: ["@elizaos/plugin-sql", "@elizaos/plugin-openai", "@elizaos/plugin-bootstrap", "./plugin-skewtape"],
+  plugins: [
+    "@elizaos/plugin-sql",
+    // a model plugin, for example @elizaos/plugin-anthropic or @elizaos/plugin-openai
+    "@elizaos/plugin-anthropic",
+    "@elizaos/plugin-bootstrap",
+    "./plugin-skewtape",
+  ],
 };
 ```
 
