@@ -24,9 +24,9 @@ import type { Manifest, Sample } from "./backtest";
 export const PINNED_DATE = "2026-12-07";
 export const PINNED_SHA256 = "e495bcf95f226dfdaec974f2f17188a60bbd9cd7faff1d03763f7e309eaf3a24";
 
-// SKEWTAPE_SAMPLE_URL replaces the address, for a mirror or a test server; {date} is the sample's date.
+// SKEWTAPE_SAMPLE_URL replaces the address, for a mirror or a test server; each {date} in it is the sample's date.
 const SAMPLE_URL = (date: string) =>
-  (process.env.SKEWTAPE_SAMPLE_URL ?? "https://api.skewtape.com/sample/{date}").replace("{date}", date);
+  (process.env.SKEWTAPE_SAMPLE_URL ?? "https://api.skewtape.com/sample/{date}").replaceAll("{date}", date);
 const LATEST_URL = "https://api.skewtape.com/sample/latest";
 const USER_AGENT = "plugin-skewtape (https://skewtape.com)";
 

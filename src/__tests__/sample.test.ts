@@ -218,3 +218,21 @@ test("a folder you unzipped yourself is checked against its listing before it is
   writeFileSync(join(folder, "manifest.json"), "changed");
   await expect(readSampleFolder(folder)).rejects.toThrow("manifest.json");
 });
+
+test("an address override with {date} twice has the date in both places", async () => {
+  // A mirror that keeps the date in the folder and in the file name.
+  const before = process.env.SKEWTAPE_SAMPLE_URL;
+  process.env.SKEWTAPE_SAMPLE_URL = "https://files.example/{date}/skewtape-sample-{date}.zip";
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(String(url));
+    return new Response(FIXTURE_ZIP);
+  }) as unknown as typeof fetch;
+  try {
+    await fetchSample("2026-01-02", null, cache);
+  } finally {
+    if (before === undefined) delete process.env.SKEWTAPE_SAMPLE_URL;
+    else process.env.SKEWTAPE_SAMPLE_URL = before;
+  }
+  expect(asked).toEqual(["https://files.example/2026-01-02/skewtape-sample-2026-01-02.zip"]);
+});
