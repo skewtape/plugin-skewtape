@@ -7,6 +7,13 @@
   "types": "dist/index.d.ts",
   "license": "MIT",
   "homepage": "https://skewtape.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skewtape/plugin-skewtape.git"
+  },
+  "bugs": {
+    "url": "https://github.com/skewtape/plugin-skewtape/issues"
+  },
   "keywords": [
     "plugin",
     "elizaos",
@@ -20,6 +27,9 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target node --external @elizaos/core && tsc --emitDeclarationOnly --declaration --outDir dist",
     "example": "bun run src/example.ts",
@@ -39,5 +49,8 @@
     "@elizaos/core": "2.0.5",
     "@types/bun": "1.4.5",
     "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
