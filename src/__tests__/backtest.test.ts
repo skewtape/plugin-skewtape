@@ -1,7 +1,7 @@
 // Made with skewtape (https://skewtape.com). The closed forms below are worked by hand.
 
 import { describe, expect, test } from "bun:test";
-import { formatReport, runBacktest, type FeeRow } from "../backtest";
+import { formatReport, runBacktest, type FeeRow, type Sample } from "../backtest";
 import { syntheticSample } from "./fixture";
 
 // E1: Kalshi Yes 0.40 (its No 0.60), Polymarket Yes 0.45 and No 0.55.
@@ -113,4 +113,35 @@ describe("an event whose resolution_equal is null", () => {
     expect([r.events, r.resolvingAlike, r.links, r.linkHours]).toEqual([3, 1, 1, 9]);
     expect(r.byLink.map((l) => l.event_id)).toEqual(["E3"]);
   });
+});
+
+test("two members whose venue and market id join to one string still make a link", () => {
+  // Venue "a" with market "bc" and venue "ab" with market "c" both join to "abc": compared as one string,
+  // neither sorts before the other and the link is lost. They are compared as (venue, market_id).
+  const START = Date.UTC(2026, 0, 1);
+  const members = [
+    { venue: "a", market_id: "bc" },
+    { venue: "ab", market_id: "c" },
+  ];
+  const sample: Sample = {
+    manifest: { date: "2026-01-02", period: { from: "2026-01-01T00:00:00Z", to: "2026-01-02T00:00:00Z" }, venues: [] },
+    events: [
+      {
+        event_id: "E", resolution_equal: true,
+        members: members.map((m) => ({ ...m, status: "active", outcome_map: [{ key: "Yes", value: "yes" }, { key: "No", value: "no" }] })),
+      },
+    ],
+    markets: members.map((m) => ({
+      ...m, close_at: null, fee_category: null,
+      outcomes: [{ label: "Yes", token_id: `${m.market_id}-y` }, { label: "No", token_id: `${m.market_id}-n` }],
+    })),
+    fees: [],
+    candles: members.flatMap((m) => [
+      { venue: m.venue, market_id: m.market_id, token_id: `${m.market_id}-y`, ts: START, close: 0.4 },
+      { venue: m.venue, market_id: m.market_id, token_id: `${m.market_id}-n`, ts: START, close: 0.6 },
+    ]),
+  };
+  const r = runBacktest(sample, 0);
+  expect([r.links, r.linkHours]).toEqual([1, 1]);
+  expect(r.byLink[0].venues).toBe("a / ab");
 });

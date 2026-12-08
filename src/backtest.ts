@@ -266,6 +266,12 @@ function addFees(rows: Priced[], allFees: FeeRow[], manifest: Manifest): void {
   }
 }
 
+// Whether a sorts before b by (venue, market_id), the two compared one at a time: never joined into one
+// string, which two different members can share.
+function sortsFirst(a: Priced, b: Priced): boolean {
+  return a.venue < b.venue || (a.venue === b.venue && a.market_id < b.market_id);
+}
+
 function median(values: number[]): number {
   const v = values.filter((x) => !Number.isNaN(x)).sort((a, b) => a - b);
   if (!v.length) return NaN;
@@ -311,7 +317,7 @@ export function runBacktest(sample: Sample, carryHours = DEFAULT_CARRY_HOURS): B
   for (const members of byEventHour.values()) {
     for (const i of members) {
       for (const j of members) {
-        if (i.venue === j.venue || !(i.venue + i.market_id < j.venue + j.market_id)) continue;
+        if (i.venue === j.venue || !sortsFirst(i, j)) continue;
         const sIJ = i.yes + j.no;
         const sJI = j.yes + i.no;
         const row = {
