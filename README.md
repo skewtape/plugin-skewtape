@@ -1,0 +1,86 @@
+# plugin-skewtape
+
+Prediction-market data for builders. An [elizaOS](https://docs.elizaos.ai) plugin, made with [skewtape](https://skewtape.com), that backtests across venues on a free, dated sample.
+
+When two venues list the same event and their markets resolve alike, a Yes on one venue and a No on the other pay one dollar together. The action measures how far those two prices stray from one dollar, hour by hour, before and after each venue's taker fee.
+
+It reads one static sample of one past week. No key, no account, no live prices.
+
+```text
+skewtape sample 2026-12-07 (static, dated): 2026-11-30 to 2026-12-07
+matched events read: 261; resolving alike: 238
+links resolving alike with common hours: 61; hours: 844 (605 with a carried price)
+across 59 links with every fee known: median gap 0.0100 before fees, 0.0075 after (2 links with a fee unknown, left out)
+```
+
+## Run it in five minutes
+
+You need [Bun](https://bun.sh). The first command needs no model key and no agent.
+
+```bash
+bun install
+bun run example
+```
+
+The first run downloads the sample (8 MB), checks its sha256 and each file's checksum, and prints the block above.
+
+**The download goes through `GET /sample/{date}` on `api.skewtape.com`, which skewtape is adding.** Until it answers, give the example a sample you unzip yourself. Download the newest sample, which needs no key:
+
+```bash
+curl -L -o sample.zip https://api.skewtape.com/sample/latest
+unzip sample.zip
+bun run example skewtape-sample-DATE
+```
+
+Use the folder name `unzip` made for `skewtape-sample-DATE`. It prints that sample's own date and figures, so they differ from the block above.
+
+Dependencies: `@elizaos/core`, `hyparquet` and `hyparquet-compressors` (a Parquet reader in plain JavaScript, and the ZSTD codec the sample's files use) and `fflate` (unzip). Nothing to build for the example.
+
+## Use it in an agent
+
+Build the plugin, then add it to a character, as the [plugin guide](https://docs.elizaos.ai/guides/create-a-plugin) shows. The agent needs a model plugin and your own key for it.
+
+```bash
+bun run build
+```
+
+```typescript
+// src/character.ts
+export const character: Character = {
+  name: "Eliza",
+  plugins: ["@elizaos/plugin-sql", "@elizaos/plugin-openai", "@elizaos/plugin-bootstrap", "./plugin-skewtape"],
+};
+```
+
+Then ask the agent: "Backtest across venues on the skewtape sample." The action `SKEWTAPE_BACKTEST_ACROSS_VENUES` answers with the block above. The provider `SKEWTAPE_SAMPLE` tells the agent which sample it has, in text, with no network call.
+
+## What it measures
+
+- **Link:** two members of one matched event, on different venues.
+- **Gap:** one dollar less the cheaper of Yes on one and No on the other, in dollars per contract. The gap after fees adds each venue's taker fee, from the sample's fee schedule.
+- **Carried price:** in an hour with no trade, a token keeps its last close for up to 6 hours. The report counts those hours apart.
+- **A fee unknown** leaves that link's after-fee figures empty. It is never counted as zero.
+
+It is notebook 01 of the skewtape sample, as a function. The code is `src/backtest.ts`.
+
+## Limits
+
+- **One week.** The sample covers seven days of about 260 matched events. Do not read a rule of the market from it.
+- **Hourly candles.** Orders and depth are not in the sample, so the gap is a measure of closing prices, not of what a fill would have paid.
+- **Fees from the schedule.** Not from each fill. A venue rounds an order's fee.
+- **The date is pinned.** The code pins the sample of 2026-12-07 and its sha256. Samples are not kept for ever: when this one is gone, `fetchSample` says so, and `newestSampleDate()` tells you the newest. Pass a date and its sha256 to use another.
+- **Rate limits.** The sample needs none: one download from `api.skewtape.com/sample/{date}`. Live data is a different product and needs a key and a plan, see [skewtape.com](https://skewtape.com). Nothing here uses it.
+- **Licence of the data.** The code is MIT. The sample keeps its own licence: personal and research use. It ships in the zip as `LICENSE.md`, with `ATTRIBUTION.md`.
+
+## Tests
+
+```bash
+bun test               # unit tests, no network
+bun run typecheck      # tsc
+```
+
+Checking the sample's real download needs `GET /sample/{date}`, which is not live yet. The unit tests replace `fetch` and read made-up data, so they need no network.
+
+## About
+
+[skewtape](https://skewtape.com) is one API, one MCP server and one schema across the prediction-market venues. This plugin is not endorsed by elizaOS.

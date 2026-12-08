@@ -1,0 +1,57 @@
+// Made with skewtape (https://skewtape.com). The closed forms below are worked by hand.
+
+import { describe, expect, test } from "bun:test";
+import { formatReport, runBacktest } from "../backtest";
+import { syntheticSample } from "./fixture";
+
+// E1: Kalshi Yes 0.40 (its No 0.60), Polymarket Yes 0.45 and No 0.55.
+//   Yes on Kalshi plus No on Polymarket: 0.95 (the cheaper): gap 0.05.
+//   Fees: Kalshi 0.07 x 0.40 x 0.60 = 0.0168; Polymarket 0.05 x 0.55 x 0.45 = 0.012375.
+//   After fees: 0.95 + 0.0168 + 0.012375 = 0.979175 (the other combination costs 1.079175): gap 0.020825.
+const GAP = 0.05;
+const GAP_AFTER = 1 - (0.95 + 0.07 * 0.4 * 0.6 + 0.05 * 0.55 * 0.45);
+
+describe("runBacktest", () => {
+  test("counts and gaps", () => {
+    const r = runBacktest(syntheticSample());
+    expect([r.date, r.periodFrom, r.periodTo]).toEqual(["2026-01-02", "2026-01-01", "2026-01-02"]);
+    expect([r.events, r.resolvingAlike]).toEqual([3, 2]);
+    // Three traded hours, then six carried: nine link hours for each of E1 and E3.
+    expect([r.links, r.linkHours, r.carriedLinkHours]).toEqual([2, 18, 12]);
+    // E3's Polymarket category has no fee row: its after-fee figures are left empty, never zero.
+    expect([r.linksEveryFeeKnown, r.linksFeeUnknown]).toEqual([1, 1]);
+    expect(r.medianGap).toBeCloseTo(GAP, 9);
+    expect(r.medianGapAfterFees).toBeCloseTo(GAP_AFTER, 9);
+  });
+
+  test("names the link whose fee is unknown", () => {
+    const byEvent = new Map(runBacktest(syntheticSample()).byLink.map((l) => [l.event_id, l]));
+    expect(byEvent.get("E1")).toMatchObject({ venues: "kalshi / polymarket", hours: 9, carried_hours: 6, fee_unknown: "" });
+    expect(byEvent.get("E3")?.fee_unknown).toBe("polymarket");
+    expect(byEvent.get("E3")?.median_gap).toBeCloseTo(GAP, 9);
+    expect(Number.isNaN(byEvent.get("E3")?.median_gap_after_fees)).toBe(true);
+    expect(byEvent.has("E2")).toBe(false); // does not resolve alike
+  });
+
+  test("no carry counts traded hours only", () => {
+    const r = runBacktest(syntheticSample(), 0);
+    expect([r.linkHours, r.carriedLinkHours]).toEqual([6, 0]);
+  });
+
+  test("a market past its close keeps no carried price", () => {
+    const sample = syntheticSample();
+    const closeAt = Date.UTC(2026, 0, 1, 5);
+    for (const m of sample.markets) m.close_at = closeAt;
+    // Hours 3 and 4 are before the close and carried; hour 5 on is past it.
+    expect(runBacktest(sample).linkHours).toBe(2 * 5);
+  });
+
+  test("the report lines", () => {
+    expect(formatReport(runBacktest(syntheticSample())).split("\n")).toEqual([
+      "skewtape sample 2026-01-02 (static, dated): 2026-01-01 to 2026-01-02",
+      "matched events read: 3; resolving alike: 2",
+      "links resolving alike with common hours: 2; hours: 18 (12 with a carried price)",
+      "across 1 links with every fee known: median gap 0.0500 before fees, 0.0208 after (1 links with a fee unknown, left out)",
+    ]);
+  });
+});
