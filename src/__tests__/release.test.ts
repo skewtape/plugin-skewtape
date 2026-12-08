@@ -37,7 +37,7 @@ test("the publish job publishes the built tarball, runs none of the package's sc
   const publish = jobsOf(PUBLISH).publish;
   expect(publish).not.toContain("checkout");
   expect(publish).toContain('npm publish "./pkg/${TARBALL}" --ignore-scripts --access public');
-  expect(publish).toContain("name: npm");
+  expect(publish).toContain("environment:\n      name: npm\n"); // the environment, not a step that says npm
   expect(publish).toContain("needs: [build]");
   expect(publish).toContain("npm@11.21.1");
 });
