@@ -1,5 +1,5 @@
 {
-  "name": "plugin-skewtape",
+  "name": "@skewtape/plugin-skewtape",
   "version": "0.1.0",
   "description": "Backtest across prediction-market venues on a free, static, dated skewtape sample",
   "type": "module",

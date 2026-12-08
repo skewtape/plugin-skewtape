@@ -36,11 +36,19 @@ bun run example skewtape-sample-DATE
 
 Use the folder name `unzip` made for `skewtape-sample-DATE`. It prints that sample's own date and figures, so they differ from the block above.
 
-Dependencies: `@elizaos/core`, `hyparquet` and `hyparquet-compressors` (a Parquet reader in plain JavaScript, and the ZSTD codec the sample's files use) and `fflate` (unzip). Nothing to build for the example.
+Dependencies: `@elizaos/core`, `hyparquet` and `hyparquet-compressors` (a Parquet reader in plain JavaScript, and the ZSTD codec the sample's files use) and `fflate` (unzip), and `skewtape`, skewtape's own SDK, for the download and the checksum check. Nothing to build for the example.
 
 ## Use it in an agent
 
-Build the plugin, then add it to a character, as the [plugin guide](https://docs.elizaos.ai/guides/create-a-plugin) shows. The agent needs a model plugin and your own key for it.
+Add the plugin to a character, as the [plugin guide](https://docs.elizaos.ai/guides/create-a-plugin) shows. The agent needs a model plugin and your own key for it.
+
+From npm, the package is `@skewtape/plugin-skewtape`:
+
+```bash
+bun add @skewtape/plugin-skewtape
+```
+
+From a checkout, build it and list `./plugin-skewtape` instead:
 
 ```bash
 bun run build
@@ -55,7 +63,7 @@ export const character: Character = {
     // a model plugin, for example @elizaos/plugin-anthropic or @elizaos/plugin-openai
     "@elizaos/plugin-anthropic",
     "@elizaos/plugin-bootstrap",
-    "./plugin-skewtape",
+    "@skewtape/plugin-skewtape", // or "./plugin-skewtape", from a checkout
   ],
 };
 ```

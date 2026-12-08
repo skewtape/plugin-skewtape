@@ -14,9 +14,9 @@ work=$(mktemp -d)
 mkdir "$work/project"
 cd "$work/project"
 npm init -y > /dev/null
-npm install --no-audit --no-fund "$work"/plugin-skewtape-*.tgz
+npm install --no-audit --no-fund "$work"/skewtape-plugin-skewtape-*.tgz
 node --input-type=module -e "
-import plugin from 'plugin-skewtape';
+import plugin from '@skewtape/plugin-skewtape';
 const ok = plugin.name === 'plugin-skewtape' && plugin.actions[0].name === 'SKEWTAPE_BACKTEST_ACROSS_VENUES' && plugin.providers[0].name === 'SKEWTAPE_SAMPLE';
 if (!ok) process.exit(1);
 console.log('loaded', plugin.name);
