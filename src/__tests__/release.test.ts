@@ -46,6 +46,9 @@ test("the build job checks the tag, the repository and the name, and holds no to
   const build = jobsOf(PUBLISH).build;
   expect(build).toContain("GITHUB_REF_TYPE");
   expect(build).toContain("GITHUB_REF_NAME");
+  expect(build.split('if [ "${got}" != "${want}" ]; then').length - 1).toBe(2); // the tag, then the repository
+  expect(build).toContain('if [ "${name}" != "@skewtape/plugin-skewtape" ]; then');
+  expect(build).toContain('require("./package.json").version');
   expect(build).toContain('want="git+${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"');
   expect(build).toContain("@skewtape/plugin-skewtape");
   expect(build).toContain("bun test");
