@@ -2,9 +2,11 @@
 // action's output.
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { formatReport, runBacktest } from "../backtest";
-import { fetchSample, PINNED_DATE } from "../sample";
+import { fetchSample, PINNED_DATE, PINNED_SHA256 } from "../sample";
 
 const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
 const block = (readme.match(/```text\n([\s\S]*?)\n```/) ?? [])[1] ?? "";
@@ -29,19 +31,14 @@ describe("the README", () => {
   });
 });
 
-// Reads the pinned sample over the network: SKEWTAPE_NETWORK=1 bun test, once GET /sample/{date} is live.
-async function routeLive(): Promise<boolean> {
-  if (process.env.SKEWTAPE_NETWORK !== "1") return false;
+// Reads the pinned sample from the live route GET /sample/{date}: SKEWTAPE_NETWORK=1 bun test. One download of
+// 8 MB, into a cache folder of its own. A route that is down or a sample that is gone fails it; it is not
+// probed first, since each request to the route counts as a download.
+test.skipIf(process.env.SKEWTAPE_NETWORK !== "1")("the README block is the action's output on the pinned sample, from the live route", async () => {
+  const cache = mkdtempSync(join(tmpdir(), "plugin-skewtape-network-"));
   try {
-    const url = (process.env.SKEWTAPE_SAMPLE_URL ?? "https://api.skewtape.com/sample/{date}").replaceAll("{date}", PINNED_DATE);
-    const response = await fetch(url, { redirect: "manual" });
-    return response.status !== 404;
-  } catch {
-    return false;
+    expect(formatReport(runBacktest(await fetchSample(PINNED_DATE, PINNED_SHA256, cache)))).toBe(block);
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
   }
-}
-const live = await routeLive();
-
-test.skipIf(!live)("the README block is the action's output on the pinned sample (needs SKEWTAPE_NETWORK=1 and GET /sample/{date} live)", async () => {
-  expect(formatReport(runBacktest(await fetchSample()))).toBe(block);
 });
