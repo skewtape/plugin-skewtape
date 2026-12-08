@@ -37,7 +37,7 @@ export interface SampleRows {
 export function toSample(manifest: Manifest, rows: SampleRows): Sample {
   const events: EventRow[] = rows.matched_events.map((e) => ({
     event_id: String(e.event_id),
-    resolution_equal: Boolean(e.resolution_equal),
+    resolution_equal: e.resolution_equal === true, // a null is not alike
     members: ((e.members ?? []) as Row[]).map((m) => ({
       venue: String(m.venue),
       market_id: String(m.market_id),

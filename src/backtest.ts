@@ -299,7 +299,8 @@ export function runBacktest(sample: Sample, carryHours = DEFAULT_CARRY_HOURS): B
   addFees(priced, sample.fees, manifest);
 
   // Every two members of one event on different venues, hour by hour.
-  const alike = new Map(events.map((e) => [e.event_id, e.resolution_equal]));
+  // Only a true counts as alike: a null (a value the sample left out) does not.
+  const alike = new Map(events.map((e) => [e.event_id, e.resolution_equal === true]));
   const byEventHour = new Map<string, Priced[]>();
   for (const p of priced) {
     const key = `${p.event_id}|${p.ts}`;
@@ -352,7 +353,7 @@ export function runBacktest(sample: Sample, carryHours = DEFAULT_CARRY_HOURS): B
     periodFrom: manifest.period.from.slice(0, 10),
     periodTo: manifest.period.to.slice(0, 10),
     events: events.length,
-    resolvingAlike: events.filter((e) => e.resolution_equal).length,
+    resolvingAlike: events.filter((e) => e.resolution_equal === true).length,
     links: same.length,
     linkHours: count(same, (s) => s.hours),
     carriedLinkHours: count(same, (s) => s.carried_hours),

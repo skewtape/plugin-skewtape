@@ -21,3 +21,12 @@ test("a parquet reader's bigint and Date become numbers and epoch milliseconds",
   expect(sample.fees[0]).toMatchObject({ effective_from: when.getTime(), effective_to: null, min_fee_micros: 250000, taker_params: { rate_micros: 70000 } });
   expect(sample.candles).toEqual([{ venue: "kalshi", market_id: "K1", token_id: "K1-y", ts: when.getTime(), close: 0.4 }]); // 1h only
 });
+
+test("a null resolution_equal reads as not alike", () => {
+  const event = (resolution_equal: unknown) => ({ event_id: "E", resolution_equal, members: [] });
+  const sample = toSample(
+    { date: "2026-01-02", period: { from: "2026-01-01T00:00:00Z", to: "2026-01-02T00:00:00Z" }, venues: [] },
+    { matched_events: [event(true), event(false), event(null), event(undefined)], markets: [], fees: [], candles: [] },
+  );
+  expect(sample.events.map((e) => e.resolution_equal)).toEqual([true, false, false, false]);
+});

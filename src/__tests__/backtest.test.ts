@@ -103,3 +103,14 @@ describe("the star fee row", () => {
     expect([r.linksEveryFeeKnown, r.linksFeeUnknown]).toEqual([0, 2]);
   });
 });
+
+describe("an event whose resolution_equal is null", () => {
+  test("does not resolve alike: it is read, not counted, and its link is left out", () => {
+    // E1 loses its answer: E3 is the only event left that resolves alike.
+    const sample = syntheticSample();
+    sample.events[0].resolution_equal = null as unknown as boolean;
+    const r = runBacktest(sample);
+    expect([r.events, r.resolvingAlike, r.links, r.linkHours]).toEqual([3, 1, 1, 9]);
+    expect(r.byLink.map((l) => l.event_id)).toEqual(["E3"]);
+  });
+});
