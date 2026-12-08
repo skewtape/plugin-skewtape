@@ -24,9 +24,9 @@ bun install
 bun run example
 ```
 
-The first run downloads the sample (8 MB), checks its sha256 and each file's checksum, and prints the block above.
+The first run downloads the sample (8 MB), checks its sha256 and each file's checksum, and prints the block above. It keeps the sample in `~/.cache/plugin-skewtape` (under `$XDG_CACHE_HOME` when that is set); the next run reads that copy, after checking that it is still the one its zip held.
 
-**The download goes through `GET /sample/{date}` on `api.skewtape.com`, which skewtape is adding.** Until it answers, give the example a sample you unzip yourself. Download the newest sample, which needs no key:
+To read a sample you unzipped yourself, of any date, give the example its folder. This one is the newest sample, which needs no key:
 
 ```bash
 curl -L -o sample.zip https://api.skewtape.com/sample/latest
@@ -84,7 +84,7 @@ It is notebook 01 of the skewtape sample, as a function. The code is `src/backte
 - **One week.** The sample covers seven days and about 260 matched events. That is too short to draw a rule about the market from.
 - **Hourly candles.** Orders and depth are not in the sample, so the gap is a measure of closing prices, not of what a fill would have paid.
 - **Fees from the schedule,** not from each fill. A venue rounds each order's fee, so a real fill can differ by a fraction of a cent.
-- **The date is pinned.** The code pins the sample of 2026-12-07 and its sha256. Samples are not kept for ever: when this one is gone, `fetchSample` says so, and `newestSampleDate()` tells you the newest. Pass a date and its sha256 to use another.
+- **The date is pinned.** The code pins the sample of 2026-12-07 and its sha256, and that sample is kept for good. Other dates stay unless withdrawn: when one is gone, `fetchSample` says so, and `newestSampleDate()` tells you the newest. Pass a date and its sha256 to use another.
 - **Rate limits.** The sample needs none: one download from `api.skewtape.com/sample/{date}`. Live data is a different product and needs a key and a plan, see [skewtape.com](https://skewtape.com). Nothing here uses it.
 - **Licence of the data.** The code is MIT. The sample keeps its own licence: personal and research use. It ships in the zip as `LICENSE.md`, with `ATTRIBUTION.md`.
 
@@ -95,7 +95,13 @@ bun test               # unit tests, no network
 bun run typecheck      # tsc
 ```
 
-Checking the sample's real download needs `GET /sample/{date}`, which is not live yet. The unit tests replace `fetch` and read made-up data, so they need no network.
+The unit tests replace `fetch` and read made-up data, so they need no network. One more test reads the pinned sample from the live route (8 MB, no key) and checks that it prints the block above:
+
+```bash
+SKEWTAPE_NETWORK=1 bun test src/__tests__/readme.test.ts
+```
+
+CI runs it on every push to main and every pull request.
 
 ## About
 
