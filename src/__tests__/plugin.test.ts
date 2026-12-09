@@ -67,6 +67,14 @@ describe("the action", () => {
     ]);
   });
 
+  test("carry_hours sets how long a close is carried, from 0 to 24", async () => {
+    answer(new Response(zip));
+    const none = await action.handler(runtime, said("backtest"), undefined as unknown as State, { parameters: { carry_hours: 0 } });
+    expect(none?.text?.split("\n")[2]).toContain("(0 with a carried price)");
+    const bad = await action.handler(runtime, said("backtest"), undefined as unknown as State, { parameters: { carry_hours: 30 } });
+    expect(bad?.text).toBe("error invalid_input: carry_hours must be from 0 to 24");
+  });
+
   test("the handler says so when the download fails", async () => {
     answer(new Response("Not Found", { status: 404 }));
     const result = await action.handler(runtime, said("backtest"), undefined as unknown as State);
@@ -98,9 +106,52 @@ describe("the provider", () => {
 });
 
 describe("the plugin", () => {
-  test("it lists the action and the provider by name", () => {
+  test("it lists every action, the providers and the feed service by name", () => {
     expect(skewtapePlugin.name).toBe("plugin-skewtape");
-    expect(skewtapePlugin.actions?.map((a) => a.name)).toEqual(["SKEWTAPE_BACKTEST_ACROSS_VENUES"]);
-    expect(skewtapePlugin.providers?.map((p) => p.name)).toEqual(["SKEWTAPE_SAMPLE"]);
+    expect(skewtapePlugin.actions?.map((a) => a.name)).toEqual([
+      "SKEWTAPE_VENUES",
+      "SKEWTAPE_SEARCH_MARKETS",
+      "SKEWTAPE_GET_MARKET",
+      "SKEWTAPE_MATCHED_EVENTS",
+      "SKEWTAPE_GET_MATCHED_EVENT",
+      "SKEWTAPE_FILLS",
+      "SKEWTAPE_CANDLES",
+      "SKEWTAPE_RESOLUTIONS",
+      "SKEWTAPE_FEES",
+      "SKEWTAPE_QUOTE",
+      "SKEWTAPE_LIST_BUNDLES",
+      "SKEWTAPE_DOWNLOAD_URL",
+      "SKEWTAPE_BACKTEST",
+      "SKEWTAPE_WATCH_FEED",
+      "SKEWTAPE_BACKTEST_ACROSS_VENUES",
+    ]);
+    expect(skewtapePlugin.providers?.map((p) => p.name)).toEqual(["SKEWTAPE_CAPABILITIES", "SKEWTAPE_SAMPLE"]);
+    expect(skewtapePlugin.services?.map((s) => (s as unknown as { serviceType: string }).serviceType)).toEqual(["skewtape_feed"]);
+  });
+
+  test("each action is SKEWTAPE_ and the toolkit's tool name in capitals (eng5's toolkit spec)", () => {
+    const tools = [
+      "skewtape_venues",
+      "skewtape_search_markets",
+      "skewtape_get_market",
+      "skewtape_matched_events",
+      "skewtape_get_matched_event",
+      "skewtape_fills",
+      "skewtape_candles",
+      "skewtape_resolutions",
+      "skewtape_fees",
+      "skewtape_quote",
+      "skewtape_list_bundles",
+      "skewtape_download_url",
+      "skewtape_backtest",
+      "skewtape_watch_feed",
+      "skewtape_backtest_across_venues",
+    ];
+    expect(skewtapePlugin.actions?.map((a) => a.name)).toEqual(tools.map((t) => t.toUpperCase()));
+  });
+
+  test("each action name is unique, and so is each simile", () => {
+    const names = (skewtapePlugin.actions ?? []).flatMap((a) => [a.name, ...(a.similes ?? [])]);
+    expect(new Set(names).size).toBe(names.length);
   });
 });

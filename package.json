@@ -1,7 +1,7 @@
 {
   "name": "@skewtape/plugin-skewtape",
-  "version": "0.1.0",
-  "description": "Backtest across prediction-market venues on a free, static, dated skewtape sample",
+  "version": "0.2.0",
+  "description": "Prediction-market data across venues for elizaOS agents, on your own skewtape key: markets, matched events, fills, candles, resolutions, fees, quotes, downloads, backtests and the live feed",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -19,7 +19,10 @@
     "elizaos",
     "skewtape",
     "prediction markets",
-    "backtest"
+    "backtest",
+    "polymarket",
+    "kalshi",
+    "live feed"
   ],
   "files": [
     "dist",
@@ -33,6 +36,7 @@
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target node --packages external && tsc --emitDeclarationOnly --declaration --outDir dist",
     "example": "bun run src/example.ts",
+    "record": "bun run src/record.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

@@ -39,11 +39,11 @@ The `skewtape` scope exists on the registry; who owns it can only be seen when l
 2. Tag the merge commit and push the tag:
 
 ```bash
-git tag -a v0.1.0 -m "@skewtape/plugin-skewtape 0.1.0"
+git tag -a v0.2.0 -m "@skewtape/plugin-skewtape 0.2.0"
 ```
 
 ```bash
-git push origin v0.1.0
+git push origin v0.2.0
 ```
 
 3. The workflow runs on the tag.
@@ -53,12 +53,13 @@ git push origin v0.1.0
 If the push of a tag started no run, start one on that tag:
 
 ```bash
-gh workflow run publish.yml --ref v0.1.0
+gh workflow run publish.yml --ref v0.2.0
 ```
 
 A run on a branch stops at the version check. npm never takes a version twice: a wrong release is fixed by the next version.
 
 ## What a release depends on
 
-- `skewtape >=0.1.13 <0.2.0`: the download that checks a sha256 and the check of a folder against its `CHECKSUMS.sha256` come from skewtape's own SDK. Raise the upper bound only after the tests pass on the new minor.
+- `skewtape >=0.1.13 <0.2.0`: every action's call, the live feed, the quote and the backtest, as well as the download that checks a sha256 and the check of a folder against its `CHECKSUMS.sha256`, come from skewtape's own SDK. Raise the upper bound only after the tests pass on the new minor.
+- `@elizaos/core >=2.0.5 <3`, a peer: the feed service extends its `Service` class, so the plugin imports it when it loads.
 - The sample date and its sha256 are pinned in `src/sample.ts`. Samples are not kept for ever: when the pinned date is gone, a new release pins the newest one.

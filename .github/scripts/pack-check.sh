@@ -11,7 +11,10 @@ npm init -y > /dev/null
 npm install --no-audit --no-fund --ignore-scripts "$tarball"
 node --input-type=module -e "
 import plugin from '@skewtape/plugin-skewtape';
-const ok = plugin.name === 'plugin-skewtape' && plugin.actions[0].name === 'SKEWTAPE_BACKTEST_ACROSS_VENUES' && plugin.providers[0].name === 'SKEWTAPE_SAMPLE';
+const names = plugin.actions.map((a) => a.name);
+const ok = plugin.name === 'plugin-skewtape' && names.length === 15 && names.includes('SKEWTAPE_BACKTEST_ACROSS_VENUES') &&
+  names.includes('SKEWTAPE_VENUES') && plugin.providers.some((p) => p.name === 'SKEWTAPE_CAPABILITIES') &&
+  plugin.services.some((s) => s.serviceType === 'skewtape_feed');
 if (!ok) process.exit(1);
 console.log('loaded', plugin.name);
 "
