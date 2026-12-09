@@ -85,6 +85,7 @@ Put the key in the agent's environment, as `SKEWTAPE_API_KEY` (in its `.env` fil
 | `SKEWTAPE_FEED_VENUES` | Venue keys the held feed keeps, such as `limitless,polymarket`. |
 | `SKEWTAPE_FEED_MARKETS` | Markets the held feed keeps, each written `venue:market_id`. |
 | `SKEWTAPE_FEED_EVENTS` | Matched event ids, for the `matched_events` and `event_spread` topics. |
+| `SKEWTAPE_ALLOW_DOWNLOAD_LINKS` | `true` turns on signed download links for bundle files. Off when unset: see below. |
 | `SKEWTAPE_BASE_URL` | Another API host, for tests. `https://api.skewtape.com` when unset. |
 
 ## What the agent can do
@@ -104,14 +105,14 @@ Each action reads the parameters the agent's planner fills, checks them before a
 | `SKEWTAPE_FEES` | Each venue's taker fee schedule and the dates it applies | every plan |
 | `SKEWTAPE_QUOTE` | A size of one outcome of a matched event: the best venue or a split, fees counted, from the venues' books at the time asked | every plan |
 | `SKEWTAPE_LIST_BUNDLES` | The History snapshots and monthly deltas the key may download, with their files | Builder, Pro |
-| `SKEWTAPE_DOWNLOAD_URL` | A signed link to one file of a bundle | Builder, Pro |
+| `SKEWTAPE_DOWNLOAD_URL` | A signed link to one file of a bundle, once `SKEWTAPE_ALLOW_DOWNLOAD_LINKS` is `true` | Builder, Pro |
 | `SKEWTAPE_BACKTEST` | Your own trades, 1 to 50: each venue's fee at the time, resolutions, the PnL of each position | every plan (prices from fills need Builder or Pro) |
 | `SKEWTAPE_WATCH_FEED` | Watches the live feed for 10 seconds and 20 messages unless asked (at most 60 seconds and 100 messages), and reports what arrived | Builder, Pro (`event_spread`: Pro) |
 | `SKEWTAPE_BACKTEST_ACROSS_VENUES` | The sample backtest above | no key |
 
 Each name is `SKEWTAPE_` and the name of the same tool in [langchain-skewtape](https://github.com/skewtape/langchain-skewtape) in capitals, with the same inputs and caps.
 
-A signed download link works for anyone who holds it until it ends, so keep it to a private chat with the key's owner.
+**Download links are off unless you turn them on.** A signed link works for anyone who holds it until it ends, so an agent in a public channel (Discord, X) would hand your paid History files to anyone who reads it. Set `SKEWTAPE_ALLOW_DOWNLOAD_LINKS` to `true` only for an agent that talks to the key's owner alone. Until then `SKEWTAPE_DOWNLOAD_URL` answers how to turn links on, and why they are off, and `SKEWTAPE_LIST_BUNDLES` still lists the bundles and their files.
 
 ### What the agent knows
 
@@ -139,6 +140,7 @@ The agent gets one line it can act on, `error <code>: <sentence>`, and the error
 | `rule_mismatch` | the matched event's markets do not resolve alike: `allow_rule_mismatch` quotes them anyway |
 | `venue_unreachable`, `server_error` | try again later, with the request id |
 | `backtest_error`, `quote_error` | what the SDK's backtest or quote refused |
+| `download_links_off` | signed download links are off for this agent, why, and the setting that turns them on |
 
 ## Answers from a recorded run
 

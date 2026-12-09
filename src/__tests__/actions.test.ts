@@ -119,7 +119,7 @@ describe("venues", () => {
                 { kind: "markets", rights: "raw", history_from: "2021-07-01T00:00:00Z" },
                 { kind: "trades", rights: "raw" },
               ],
-              coverage: { coverage_percent: 99.1, closed_markets: 10, computed_at: null, with_final_resolution: 9 },
+              coverage: { coverage_percent: 99.61077540071729, closed_markets: 10, computed_at: null, with_final_resolution: 9 },
             },
             { key: "myriad", beta: true, flags: ["no_trades_feed"], rights: [{ kind: "markets", rights: "raw" }] },
           ],
@@ -130,7 +130,7 @@ describe("venues", () => {
     expect(result.text).toBe(
       [
         "2 venues:",
-        "- kalshi: markets raw from 2021-07-01, trades raw; 99.1% of closed markets carry a final resolution",
+        "- kalshi: markets raw from 2021-07-01, trades raw; 99.6% of closed markets carry a final resolution",
         "- myriad (beta): markets raw; flags no_trades_feed",
       ].join("\n"),
     );
@@ -241,12 +241,14 @@ describe("fills, candles, resolutions, fees", () => {
       "GET /v1/candles": () =>
         page([
           { ts: "2026-11-01T00:00:00Z", venue: "polymarket", market_id: "0xabc", open: "0.40", high: "0.45", low: "0.39", close: "0.44", volume: "1200.5", trades: 31 },
+          { ts: "2026-11-02T00:00:00Z", venue: "polymarket", market_id: "0xabc", open: "0.44", high: "0.44", low: "0.44", close: "0.44", volume: "5", trades: 1 },
         ]),
     });
     const result = await run(candles, { since: "2026-11-01", res: "1d", event_id: "me_test_1" });
     expect(seen[0].url.searchParams.get("res")).toBe("1d");
     expect(seen[0].url.searchParams.get("limit")).toBe("21");
-    expect(result.text).toContain("open 0.40 high 0.45 low 0.39 close 0.44, volume 1200.5, 31 trades");
+    expect(result.text).toContain("open 0.40 high 0.45 low 0.39 close 0.44, volume 1200.5, 31 trades\n");
+    expect(result.text).toContain("close 0.44, volume 5, 1 trade");
   });
 
   test("resolutions", async () => {
@@ -350,12 +352,29 @@ describe("bundles", () => {
     expect((result.data as { items: { files: unknown[] }[] }).items[0].files).toHaveLength(102);
   });
 
-  test("a download link for one file, with when it ends", async () => {
+  test("download links are off unless the character turns them on, and say why and how", async () => {
+    const seen = routes({});
+    for (const value of [undefined, "false", "yes", "1"]) {
+      const settings: Record<string, string> = { SKEWTAPE_API_KEY: KEY };
+      if (value !== undefined) settings.SKEWTAPE_ALLOW_DOWNLOAD_LINKS = value;
+      const result = await run(downloadUrl, { bundle: "skewtape-delta-2026-11", path: "fills/part-0.parquet" }, runtimeWith(settings));
+      expect(result.success).toBe(false);
+      expect(result.text).toStartWith("error download_links_off: signed download links are off for this agent.");
+      expect(result.text).toContain("anyone who holds it");
+      expect(result.text).toContain("set SKEWTAPE_ALLOW_DOWNLOAD_LINKS=true in the character's settings");
+      expect((result.data as { error: { code: string } }).error.code).toBe("download_links_off");
+    }
+    expect(seen).toHaveLength(0);
+    expect(await downloadUrl.validate(keyed(), said("give me the download link for that file"))).toBe(true);
+  });
+
+  test("a download link for one file, with when it ends, once links are on", async () => {
     const seen = routes({
       "POST /v1/downloads/skewtape-delta-2026-11/url": () =>
         json({ url: "https://files.example.test/signed", expires_at: "2026-12-02T11:00:00Z" }),
     });
-    const result = await run(downloadUrl, { bundle: "skewtape-delta-2026-11", path: "fills/part-0.parquet" });
+    const on = runtimeWith({ SKEWTAPE_API_KEY: KEY, SKEWTAPE_ALLOW_DOWNLOAD_LINKS: "TRUE" });
+    const result = await run(downloadUrl, { bundle: "skewtape-delta-2026-11", path: "fills/part-0.parquet" }, on);
     expect(seen[0].body).toEqual({ path: "fills/part-0.parquet" });
     expect(result.text).toContain("valid until 2026-12-02T11:00:00Z:\nhttps://files.example.test/signed");
     expect(result.data).toEqual({ url: "https://files.example.test/signed", expires_at: "2026-12-02T11:00:00Z" });

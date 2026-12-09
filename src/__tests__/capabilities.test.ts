@@ -37,6 +37,7 @@ describe("the capabilities provider", () => {
     const first = await get(runtime);
     expect(first.text).toContain("Plan: builder (from the rate the API advertises, 10 calls a second). It reads markets, every matched event, fills");
     expect(first.values).toEqual({ skewtapeKey: true, skewtapePlan: "builder" });
+    expect(first.text).toContain("Signed download links for bundle files are off (SKEWTAPE_ALLOW_DOWNLOAD_LINKS is not true).");
     await get(runtime);
     await get(runtime);
     expect(seen).toHaveLength(1);
@@ -59,6 +60,12 @@ describe("the capabilities provider", () => {
     const result = await get();
     expect(result.text).toContain("The key was refused: check SKEWTAPE_API_KEY in the character's secrets.");
     expect(result.text).toContain("Plan: not known yet. The API does not name a key's plan");
+  });
+
+  test("says when download links are on", async () => {
+    routes({ "GET /v1/venues": rated("10") });
+    const runtime = runtimeWith({ SKEWTAPE_API_KEY: KEY, SKEWTAPE_ALLOW_DOWNLOAD_LINKS: "true" });
+    expect((await get(runtime)).text).toContain("Signed download links for bundle files are on: share them only with the key's owner.");
   });
 
   test("a slow check does not hold the message past its wait", async () => {

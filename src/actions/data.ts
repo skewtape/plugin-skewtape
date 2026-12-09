@@ -38,7 +38,7 @@ function venueLine(v: Venue): string {
   const cover = v.coverage?.coverage_percent;
   return (
     `${v.key}${v.beta ? " (beta)" : ""}: ${rights}` +
-    (cover !== null && cover !== undefined ? `; ${cover}% of closed markets carry a final resolution` : "") +
+    (cover !== null && cover !== undefined ? `; ${cover.toFixed(1)}% of closed markets carry a final resolution` : "") +
     (v.flags.length > 0 ? `; flags ${v.flags.join(", ")}` : "")
   );
 }
@@ -327,7 +327,7 @@ export const fills: Action = skewtapeAction({
 });
 
 function candleLine(c: Candle): string {
-  return `${c.ts} ${c.venue} ${c.market_id} open ${c.open} high ${c.high} low ${c.low} close ${c.close}, volume ${c.volume}, ${c.trades} trades`;
+  return `${c.ts} ${c.venue} ${c.market_id} open ${c.open} high ${c.high} low ${c.low} close ${c.close}, volume ${c.volume}, ${c.trades} ${c.trades === 1 ? "trade" : "trades"}`;
 }
 
 export const candles: Action = skewtapeAction({

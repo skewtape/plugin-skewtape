@@ -2,6 +2,8 @@
 
 import type { Action } from "@elizaos/core";
 import type { BundleRow as Bundle, DownloadRow } from "../rows";
+import { downloadLinksAllowed, SETTINGS } from "../client";
+import { DownloadLinksOffError } from "../errors";
 import { param, skewtapeAction } from "./factory";
 
 // Files named per bundle in the text; the data holds every file.
@@ -47,13 +49,15 @@ export const downloadUrl: Action = skewtapeAction({
   similes: ["SKEWTAPE_BUNDLE_DOWNLOAD_URL", "SKEWTAPE_DOWNLOAD_LINK"],
   description:
     "Get a signed download link for one file of a bundle (History snapshot or monthly delta). The link works for a " +
-    "short while for anyone holding it, so it belongs in a private chat with the key's owner.",
+    "short while for anyone holding it, so it is off unless the character sets " +
+    `${SETTINGS.allowDownloadLinks}=true, for an agent that talks only to the key's owner.`,
   asks: /download|link|url|bundle|file/i,
   parameters: [
     param("bundle", "The bundle id, such as skewtape-delta-2026-11.", { type: "string" }, true),
     param("path", "The file's path in the bundle, as the bundles action lists it.", { type: "string" }, true),
   ],
-  run: async ({ sk, params }) => {
+  run: async ({ sk, params, runtime }) => {
+    if (!downloadLinksAllowed(runtime)) throw new DownloadLinksOffError();
     const bundle = params.need("bundle");
     const path = params.need("path");
     const link: DownloadRow = await sk.download.url(bundle, path);

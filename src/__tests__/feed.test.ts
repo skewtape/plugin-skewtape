@@ -121,6 +121,25 @@ describe("the feed service", () => {
     await service.stop();
   });
 
+  test("a listener that throws ends nothing: the connection goes on, and its error is logged once", async () => {
+    FakeSocket.reset({ onSubscribe: (socket) => [101, 102, 103].forEach((seq) => socket.push(tradeEvent(seq))) });
+    const warned: string[] = [];
+    const runtime = { ...runtimeWith(feedSettings), logger: { warn: (line: string) => warned.push(line) } } as unknown as IAgentRuntime;
+    const service = await started(runtime);
+    const heard: number[] = [];
+    service.listen(() => {
+      throw new Error("the agent's handler broke\n    at somewhere (handler.ts:1:1)");
+    });
+    service.listen((message) => heard.push(Number(message.seq)));
+    await until(() => service.status().received === 3, "three trades past the throwing listener");
+    expect(heard).toEqual([101, 102, 103]);
+    expect(service.status().state).toBe("live");
+    expect(service.status().problem).toBeUndefined();
+    expect(FakeSocket.opened).toHaveLength(1);
+    expect(warned).toEqual(["skewtape feed: a listener threw, its later errors are not logged: the agent's handler broke"]);
+    await service.stop();
+  });
+
   test("ends on a plan refusal, which no reconnect can fix, and keeps the reason", async () => {
     FakeSocket.reset({ hello: (socket) => socket.drop(4003, "plan has no feed") });
     const runtime = runtimeWith(feedSettings);

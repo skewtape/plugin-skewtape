@@ -2,7 +2,7 @@
 
 import type { IAgentRuntime, Memory, Provider, ProviderResult, State } from "@elizaos/core";
 import { AuthenticationError } from "skewtape";
-import { clientFor, factsFor, hasKey, hooks, planOf, SETTINGS } from "../client";
+import { clientFor, downloadLinksAllowed, factsFor, hasKey, hooks, planOf, SETTINGS } from "../client";
 import { FEED_SERVICE, type SkewtapeFeedService } from "../services/feed";
 
 // How often the provider checks the key, and how long a message waits for that check.
@@ -28,8 +28,8 @@ PLAN_READS["free or history"] = PLAN_READS.free;
 
 const ACTIONS =
   "venues, market search and one market, matched events and one matched event, fills, candles, resolutions, fees, " +
-  "a quote across venues, History and delta bundles with download links, a backtest of the user's own trades, the " +
-  "sample backtest, and a bounded watch of the live feed";
+  "a quote across venues, History and delta bundles, a backtest of the user's own trades, the sample backtest, and " +
+  "a bounded watch of the live feed";
 
 const checks = new WeakMap<object, Promise<void>>();
 
@@ -88,7 +88,12 @@ export const capabilitiesProvider: Provider = {
     await check(runtime);
     const facts = factsFor(runtime);
     const plan = planOf(facts);
-    const lines = [`skewtape on the agent's own key: ${ACTIONS}. It places no orders.`];
+    const lines = [
+      `skewtape on the agent's own key: ${ACTIONS}. It places no orders.`,
+      downloadLinksAllowed(runtime)
+        ? "Signed download links for bundle files are on: share them only with the key's owner."
+        : `Signed download links for bundle files are off (${SETTINGS.allowDownloadLinks} is not true).`,
+    ];
     if (facts.keyRefused) lines.push(`The key was refused: check ${SETTINGS.apiKey} in the character's secrets.`);
     lines.push(
       plan

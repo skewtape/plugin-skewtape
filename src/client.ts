@@ -7,6 +7,7 @@ import { type FeedSocketConstructor, Skewtape } from "skewtape";
 export const SETTINGS = {
   apiKey: "SKEWTAPE_API_KEY",
   baseUrl: "SKEWTAPE_BASE_URL",
+  allowDownloadLinks: "SKEWTAPE_ALLOW_DOWNLOAD_LINKS",
   feedTopics: "SKEWTAPE_FEED_TOPICS",
   feedVenues: "SKEWTAPE_FEED_VENUES",
   feedMarkets: "SKEWTAPE_FEED_MARKETS",
@@ -37,6 +38,12 @@ export function setting(runtime: IAgentRuntime, name: string): string | undefine
 // A setting written as a list, comma or space separated.
 export function settingList(runtime: IAgentRuntime, name: string): string[] {
   return (setting(runtime, name) ?? "").split(/[\s,]+/).filter((item) => item !== "");
+}
+
+// Whether the character turned signed download links on (SKEWTAPE_ALLOW_DOWNLOAD_LINKS=true). Off by default: a
+// link works for anyone who holds it, and a public agent could post it where anyone reads.
+export function downloadLinksAllowed(runtime: IAgentRuntime): boolean {
+  return setting(runtime, SETTINGS.allowDownloadLinks)?.toLowerCase() === "true";
 }
 
 export function hasKey(runtime: IAgentRuntime): boolean {

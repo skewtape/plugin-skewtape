@@ -21,6 +21,14 @@ import {
 } from "skewtape";
 import { NoKeyError, SETTINGS } from "./client";
 
+// Signed download links are off for this agent (SKEWTAPE_ALLOW_DOWNLOAD_LINKS is not true).
+export class DownloadLinksOffError extends Error {
+  constructor() {
+    super("signed download links are off for this agent");
+    this.name = "DownloadLinksOffError";
+  }
+}
+
 // An input the action refuses before any call: a parameter missing, of the wrong type or out of range.
 export class InputError extends Error {
   constructor(message: string) {
@@ -66,6 +74,16 @@ export function explain(error: unknown): Explained {
     return answer(
       "unauthorized",
       `no API key; set ${SETTINGS.apiKey} in the character's secrets (keys are made at https://dashboard.skewtape.com). The sample backtest needs none.`,
+      error,
+    );
+  }
+  if (error instanceof DownloadLinksOffError) {
+    return answer(
+      "download_links_off",
+      "signed download links are off for this agent. A link works for anyone who holds it until it ends, so a link " +
+        "posted in a public channel would let anyone fetch the paid files. For an agent that talks only to the key's " +
+        `owner, set ${SETTINGS.allowDownloadLinks}=true in the character's settings to turn them on. ` +
+        "SKEWTAPE_LIST_BUNDLES still lists the bundles and their files.",
       error,
     );
   }

@@ -109,6 +109,8 @@ export class SkewtapeFeedService extends Service {
   private wake: (() => void) | undefined;
   private resumeFrom: number | undefined;
   private readonly listeners = new Set<(message: FeedMessage) => void>();
+  // Listeners that threw once already: their next errors are not logged again.
+  private readonly logged = new WeakSet<(message: FeedMessage) => void>();
 
   static override async start(runtime: IAgentRuntime): Promise<Service> {
     const service = new SkewtapeFeedService(runtime);
@@ -195,7 +197,18 @@ export class SkewtapeFeedService extends Service {
     this.counts[key] = (this.counts[key] ?? 0) + 1;
     this.kept.push(message);
     if (this.kept.length > KEPT) this.kept.splice(0, this.kept.length - KEPT);
-    for (const listener of this.listeners) listener(message);
+    // A listener that throws is its own problem: the connection goes on, and its first error is logged.
+    for (const listener of this.listeners) {
+      try {
+        listener(message);
+      } catch (error) {
+        if (!this.logged.has(listener)) {
+          this.logged.add(listener);
+          const line = error instanceof Error ? error.message.split("\n")[0] : String(error);
+          this.runtime?.logger?.warn?.(`skewtape feed: a listener threw, its later errors are not logged: ${line}`);
+        }
+      }
+    }
   }
 
   // What the service holds now. A connection that subscribed is live before its first message.
