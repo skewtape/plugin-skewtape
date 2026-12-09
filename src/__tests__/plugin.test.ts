@@ -98,9 +98,31 @@ describe("the provider", () => {
 });
 
 describe("the plugin", () => {
-  test("it lists the action and the provider by name", () => {
+  test("it lists every action, the providers and the feed service by name", () => {
     expect(skewtapePlugin.name).toBe("plugin-skewtape");
-    expect(skewtapePlugin.actions?.map((a) => a.name)).toEqual(["SKEWTAPE_BACKTEST_ACROSS_VENUES"]);
-    expect(skewtapePlugin.providers?.map((p) => p.name)).toEqual(["SKEWTAPE_SAMPLE"]);
+    expect(skewtapePlugin.actions?.map((a) => a.name)).toEqual([
+      "SKEWTAPE_LIST_VENUES",
+      "SKEWTAPE_SEARCH_MARKETS",
+      "SKEWTAPE_GET_MARKET",
+      "SKEWTAPE_LIST_MATCHED_EVENTS",
+      "SKEWTAPE_GET_MATCHED_EVENT",
+      "SKEWTAPE_LIST_FILLS",
+      "SKEWTAPE_LIST_CANDLES",
+      "SKEWTAPE_LIST_RESOLUTIONS",
+      "SKEWTAPE_LIST_FEES",
+      "SKEWTAPE_QUOTE",
+      "SKEWTAPE_LIST_BUNDLES",
+      "SKEWTAPE_BUNDLE_DOWNLOAD_URL",
+      "SKEWTAPE_BACKTEST_TRADES",
+      "SKEWTAPE_WATCH_FEED",
+      "SKEWTAPE_BACKTEST_ACROSS_VENUES",
+    ]);
+    expect(skewtapePlugin.providers?.map((p) => p.name)).toEqual(["SKEWTAPE_CAPABILITIES", "SKEWTAPE_SAMPLE"]);
+    expect(skewtapePlugin.services?.map((s) => (s as unknown as { serviceType: string }).serviceType)).toEqual(["skewtape_feed"]);
+  });
+
+  test("each action name is unique, and so is each simile", () => {
+    const names = (skewtapePlugin.actions ?? []).flatMap((a) => [a.name, ...(a.similes ?? [])]);
+    expect(new Set(names).size).toBe(names.length);
   });
 });

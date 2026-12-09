@@ -1,8 +1,10 @@
 # plugin-skewtape
 
-Prediction-market data for builders. An [elizaOS](https://docs.elizaos.ai) plugin, made with [skewtape](https://skewtape.com), that backtests across venues on a free, dated sample.
+Prediction-market data for builders. An [elizaOS](https://docs.elizaos.ai) plugin, made with [skewtape](https://skewtape.com), that gives an agent skewtape's data across prediction-market venues on your own key: markets, matched events (the same question on several venues), fills, candles, resolutions, fees, a quote across venues, History and delta downloads, a backtest of your own trades, and the live feed. It places no orders.
 
-When two venues list the same event and their markets resolve alike, a Yes on one and a No on the other pay one dollar together. The action measures how far those two prices stray from one dollar, hour by hour, before and after each venue's taker fee.
+Without a key it still runs one thing: a backtest across venues on a free, dated sample.
+
+When two venues list the same event and their markets resolve alike, a Yes on one and a No on the other pay one dollar together. The sample backtest measures how far those two prices stray from one dollar, hour by hour, before and after each venue's taker fee.
 
 On the sample of 7 Dec 2026: 61 links across venues, 844 hours, and a median gap of 1.00¢ before fees and 0.75¢ after.
 
@@ -17,7 +19,7 @@ across 59 links with every fee known: median gap 0.0100 before fees, 0.0075 afte
 
 ## Run it in five minutes
 
-You need [Bun](https://bun.sh). The first command needs no model key and no agent.
+You need [Bun](https://bun.sh). The first command needs no model key, no skewtape key and no agent.
 
 ```bash
 bun install
@@ -36,11 +38,9 @@ bun run example skewtape-sample-DATE
 
 Use the folder name `unzip` made for `skewtape-sample-DATE`. It prints that sample's own date and figures, so they differ from the block above.
 
-Dependencies: `@elizaos/core`, `hyparquet` and `hyparquet-compressors` (a Parquet reader in plain JavaScript, and the ZSTD codec the sample's files use) and `fflate` (unzip), and `skewtape`, skewtape's own SDK, for the download and the checksum check. Nothing to build for the example.
-
 ## Use it in an agent
 
-Add the plugin to a character, as the [plugin guide](https://docs.elizaos.ai/guides/create-a-plugin) shows. The agent needs a model plugin and your own key for it.
+Add the plugin to a character, as the [plugin guide](https://docs.elizaos.ai/guides/create-a-plugin) shows. The agent needs a model plugin and your own key for it, and your own skewtape key for everything but the sample. Keys are made in the [dashboard](https://dashboard.skewtape.com); every call counts on that key's account, its plan and its monthly quota.
 
 From npm, the package is `@skewtape/plugin-skewtape`:
 
@@ -65,12 +65,89 @@ export const character: Character = {
     "@elizaos/plugin-bootstrap",
     "@skewtape/plugin-skewtape", // or "./plugin-skewtape", from a checkout
   ],
+  // Your skewtape key, from the environment: never in the character file itself.
+  secrets: { SKEWTAPE_API_KEY: process.env.SKEWTAPE_API_KEY },
+  settings: {
+    // Optional: the live feed the agent holds open (Builder and Pro), below.
+    SKEWTAPE_FEED_TOPICS: "matched_events,resolutions",
+  },
 };
 ```
 
-Then ask the agent: "Backtest across venues on the skewtape sample." The action `SKEWTAPE_BACKTEST_ACROSS_VENUES` answers with the block above. The provider `SKEWTAPE_SAMPLE` tells the agent which sample it has, in text, with no network call.
+Put the key in the agent's environment, as `SKEWTAPE_API_KEY` (in its `.env` file, or exported in its shell). The commands below that need a key read it from there too.
 
-## What it measures
+### Settings
+
+| Setting | What it does |
+| --- | --- |
+| `SKEWTAPE_API_KEY` | Your key. Every action but the sample backtest needs it; without it they say how to set it and make no call. |
+| `SKEWTAPE_FEED_TOPICS` | Topics the feed service holds open: `markets`, `resolutions`, `trades`, `matched_events`, `event_spread` (Pro). Unset, it holds none. |
+| `SKEWTAPE_FEED_VENUES` | Venue keys the held feed keeps, such as `limitless,polymarket`. |
+| `SKEWTAPE_FEED_MARKETS` | Markets the held feed keeps, each written `venue:market_id`. |
+| `SKEWTAPE_FEED_EVENTS` | Matched event ids, for the `matched_events` and `event_spread` topics. |
+| `SKEWTAPE_BASE_URL` | Another API host, for tests. `https://api.skewtape.com` when unset. |
+
+## What the agent can do
+
+Each action reads the parameters the agent's planner fills, checks them before any call, and answers with text for the agent and the rows as data. A list returns a few rows unless asked for more, and never more than its cap: ask for a narrower filter instead.
+
+| Action | What it does | Rows: default, cap | Plans |
+| --- | --- | --- | --- |
+| `SKEWTAPE_LIST_VENUES` | The venues, and what skewtape holds for each and from when | all | every plan |
+| `SKEWTAPE_SEARCH_MARKETS` | Markets by words in the question, venue, status, category, close time | 10, 50 | every plan |
+| `SKEWTAPE_GET_MARKET` | One market: question, outcomes and their token ids, times, rules | one | every plan |
+| `SKEWTAPE_LIST_MATCHED_EVENTS` | Matched events: one question on several venues, whether their rules resolve alike | 10, 50 | every plan (Free and History: resolving in the last 30 days or later) |
+| `SKEWTAPE_GET_MATCHED_EVENT` | One matched event, venue by venue | one | as above |
+| `SKEWTAPE_LIST_FILLS` | Trades since a time, by venue, market or matched event | 20, 100 | Builder, Pro |
+| `SKEWTAPE_LIST_CANDLES` | 1m, 1h or 1d candles since a time | 20, 100 | every plan (Free and History: Polymarket daily) |
+| `SKEWTAPE_LIST_RESOLUTIONS` | Resolution steps by venue, market or time | 10, 50 | every plan |
+| `SKEWTAPE_LIST_FEES` | Each venue's taker fee schedule and the dates it applies | 10, 50 | every plan |
+| `SKEWTAPE_QUOTE` | A size of one outcome of a matched event: the best venue or a split, fees counted, from the venues' books at the time asked | up to 1,000,000 contracts | every plan |
+| `SKEWTAPE_LIST_BUNDLES` | The History snapshots and monthly deltas the key may download, and a bundle's files | 10, 50 files | Builder, Pro |
+| `SKEWTAPE_BUNDLE_DOWNLOAD_URL` | A signed link to one file of a bundle | one | Builder, Pro |
+| `SKEWTAPE_BACKTEST_TRADES` | Your own trades: each venue's fee at the time, resolutions, the PnL of each position | 200 trades | every plan (prices from fills need Builder or Pro) |
+| `SKEWTAPE_WATCH_FEED` | Watches the live feed for a while and reports what arrived | 15 s and 20 messages, 60 s and 50 | Builder, Pro (`event_spread`: Pro) |
+| `SKEWTAPE_BACKTEST_ACROSS_VENUES` | The sample backtest above | the sample | no key |
+
+The names match the tools of [langchain-skewtape](https://github.com/skewtape/langchain-skewtape): the action is `SKEWTAPE_` and the tool's name in capitals.
+
+A signed download link works for anyone who holds it until it ends, so keep it to a private chat with the key's owner.
+
+### What the agent knows
+
+The provider `SKEWTAPE_CAPABILITIES` tells the agent, in text, what these actions do and the plan your key points to. The API names no plan; the provider learns it from answers the key gets anyway: the plan the live feed names when it connects, or the rate a response advertises (2 calls a second on Free and History, 10 on Builder, 25 on Pro). It checks the key once an hour with one small call, and a message waits for that check at most 3 seconds. The provider `SKEWTAPE_SAMPLE` names the sample, with no network call.
+
+### The live feed
+
+With `SKEWTAPE_FEED_TOPICS` set, the service `skewtape_feed` holds one feed connection for those channels while the agent runs. After a drop it resumes from the last event it saw, waiting longer each time it fails (5 seconds, doubling to 5 minutes). A refusal no new connection can fix (the key, the plan, the place, the subscription) ends it, and the provider says why. Stopping the agent closes the connection.
+
+`SKEWTAPE_WATCH_FEED` watches for at most 60 seconds and 50 messages, then reports what arrived: on the service's connection when it is open on the asked channels, else on a connection of its own that it closes. A watch reports events as they happened while it watched: the feed is live data, so a chat that shows it shows prices of that moment.
+
+### When something goes wrong
+
+The agent gets one sentence it can act on, and the error's fields as data, never a stack:
+
+| Kind | The agent is told |
+| --- | --- |
+| `no_key` | to set `SKEWTAPE_API_KEY`, and where keys are made |
+| `auth` | the key was refused: check it |
+| `plan` | the plan that unlocks it, and the upgrade link |
+| `geoblock` | the data is not served for this place, with its reason code |
+| `rate_limit` | when to ask again (after the SDK's own retries) |
+| `quota` | the monthly quota is used, and when it resets |
+| `invalid_input` | which parameter is missing or wrong, before any call |
+| `not_found` | no such row (on Free and History, also a matched event out of the window) |
+| `venue`, `server` | ask again shortly, with the request id |
+
+## Answers from a recorded run
+
+```bash
+bun run record
+```
+
+With `SKEWTAPE_API_KEY` set, this runs nine read-only actions and the provider on past, dated windows with your key (about ten calls) and writes their answers to `examples/recorded-run.md`, with the date of the run. It leaves out the quote and the feed, which read prices as they are when asked.
+
+## What the sample backtest measures
 
 - **Link:** two members of one matched event, on different venues.
 - **Gap:** one dollar less the cheaper of Yes on one and No on the other, in dollars per contract. The gap after fees adds each venue's taker fee, from the sample's fee schedule.
@@ -81,12 +158,13 @@ It is notebook 01 of the skewtape sample, as a function. The code is `src/backte
 
 ## Limits
 
-- **One week.** The sample covers seven days and about 260 matched events. That is too short to draw a rule about the market from.
-- **Hourly candles.** Orders and depth are not in the sample, so the gap is a measure of closing prices, not of what a fill would have paid.
+- **No orders.** The plugin reads data and quotes; it routes and places nothing.
+- **Caps.** Each list action returns at most its cap a call (the table above), a backtest at most 200 trades, a watch at most 60 seconds and 50 messages. Every call counts on your key's monthly quota.
+- **The sample: one week.** It covers seven days and about 260 matched events. That is too short to draw a rule about the market from.
+- **The sample: hourly candles.** Orders and depth are not in the sample, so its gap is a measure of closing prices, not of what a fill would have paid.
 - **Fees from the schedule,** not from each fill. A venue rounds each order's fee, so a real fill can differ by a fraction of a cent.
-- **The date is pinned.** The code pins the sample of 2026-12-07 and its sha256, and that sample is kept for good. Other dates stay unless withdrawn: when one is gone, `fetchSample` says so, and `newestSampleDate()` tells you the newest. Pass a date and its sha256 to use another.
-- **Rate limits.** The sample needs none: one download from `api.skewtape.com/sample/{date}`. Live data is a different product and needs a key and a plan, see [skewtape.com](https://skewtape.com). Nothing here uses it.
-- **Licence of the data.** The code is MIT. The sample keeps its own licence: personal and research use. It ships in the zip as `LICENSE.md`, with `ATTRIBUTION.md`.
+- **The sample date is pinned.** The code pins the sample of 2026-12-07 and its sha256, and that sample is kept for good. Other dates stay unless withdrawn: when one is gone, `fetchSample` says so, and `newestSampleDate()` tells you the newest. Pass a date and its sha256 to use another.
+- **Licence of the data.** The code is MIT. What you may do with the data your key reads is your plan's licence, on [skewtape.com](https://skewtape.com). The sample keeps its own licence: personal and research use. It ships in the zip as `LICENSE.md`, with `ATTRIBUTION.md`.
 
 ## Tests
 
@@ -95,7 +173,15 @@ bun test               # unit tests, no network
 bun run typecheck      # tsc
 ```
 
-The unit tests replace `fetch` and read made-up data, so they need no network. One more test reads the pinned sample from the live route (8 MB, no key) and checks that it prints the block above:
+The unit tests replace `fetch` and the feed's WebSocket and read made-up data, so they need no network and no key. Every action, the feed service, the watch, the provider and each kind of error has its own.
+
+The live tests run on your key (`SKEWTAPE_API_KEY`) against `api.skewtape.com`, and are skipped without one. About a dozen calls and one feed connection for 5 seconds; an action outside your plan must answer with the plan error:
+
+```bash
+bun test src/__tests__/live.test.ts
+```
+
+One more test reads the pinned sample from the live route (8 MB, no key) and checks that it prints the block above:
 
 ```bash
 SKEWTAPE_NETWORK=1 bun test src/__tests__/readme.test.ts
