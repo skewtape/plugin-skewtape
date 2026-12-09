@@ -2,7 +2,7 @@
 //
 // Records the answers the README shows: a fixed list of read-only actions on past, dated windows, run on your
 // own key, written to examples/recorded-run.md with the date of the run. No quote and no feed: those read
-// prices as they are when asked. About ten calls on the key's monthly quota.
+// prices as they are when asked. Ten actions and the provider: about fifteen calls on the key's monthly quota.
 //
 //   bun run record   (with SKEWTAPE_API_KEY set to your key)
 

@@ -31,6 +31,31 @@ describe("the README", () => {
   });
 });
 
+describe("the README's recorded answers", () => {
+  const section = readme.slice(readme.indexOf("## Answers from a recorded run"));
+  const excerpt = section.slice(0, section.indexOf("\n## ", 3));
+  const recorded = readFileSync(new URL("../../examples/recorded-run.md", import.meta.url), "utf8");
+
+  test("each block, but the one cut on purpose, is in the recorded run as it is", () => {
+    const blocks = [...excerpt.matchAll(/```text\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+    expect(blocks.length).toBe(6);
+    const whole = blocks.filter((b) => !b.includes("(cut here:"));
+    expect(whole.length).toBe(5);
+    for (const block of whole) expect(recorded).toContain(`\`\`\`text\n${block}\n\`\`\``);
+  });
+
+  test("the cut block keeps the recorded lines it shows", () => {
+    const cut = [...excerpt.matchAll(/```text\n([\s\S]*?)\n```/g)].map((m) => m[1]).find((b) => b.includes("(cut here:")) ?? "";
+    for (const line of cut.split("\n").filter((l) => !l.includes("...") )) expect(recorded).toContain(`${line}\n`);
+  });
+
+  test("the run is dated, and its date is the README's", () => {
+    const when = /Recorded on (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC/.exec(recorded)?.[1];
+    expect(when).toBeDefined();
+    expect(excerpt).toContain(`What the agent got on ${when} UTC`);
+  });
+});
+
 // Reads the pinned sample from the live route GET /sample/{date}: SKEWTAPE_NETWORK=1 bun test. One download of
 // 8 MB, into a cache folder of its own. A route that is down or a sample that is gone fails it; it is not
 // probed first, since each request to the route counts as a download.
