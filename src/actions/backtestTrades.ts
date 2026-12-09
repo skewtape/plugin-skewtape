@@ -6,9 +6,11 @@ import { InputError } from "../errors";
 import { amount } from "../format";
 import { param, skewtapeAction } from "./factory";
 
-// The most trades one call backtests: each distinct market costs the API calls that read its fees, resolution
-// and prices, so the user's quota bounds it too.
-export const MAX_TRADES = 200;
+// The most trades one call backtests (the toolkit's cap): each distinct market costs the API calls that read
+// its fees, resolution and prices, so the user's quota bounds it too.
+export const MAX_TRADES = 50;
+// How far before a trade a price from fills or candles is looked for: a day unless asked, at most 30 days.
+export const LOOKBACK_HOURS = { fallback: 24, cap: 720 } as const;
 const POSITIONS_SHOWN = 20;
 const WARNINGS_SHOWN = 10;
 
@@ -39,8 +41,8 @@ function positionLine(p: PositionResult): string {
 }
 
 export const backtestTrades: Action = skewtapeAction({
-  name: "SKEWTAPE_BACKTEST_TRADES",
-  similes: ["SKEWTAPE_BACKTEST", "BACKTEST_MY_TRADES", "PNL_OF_TRADES"],
+  name: "SKEWTAPE_BACKTEST",
+  similes: ["SKEWTAPE_BACKTEST_TRADES", "BACKTEST_MY_TRADES", "PNL_OF_TRADES"],
   description:
     "Backtest the user's own prediction-market trades: each venue's fee at the time, resolutions, and the PnL of every " +
     `position, from skewtape's data on the agent's key. At most ${MAX_TRADES} trades a call.`,
@@ -48,8 +50,8 @@ export const backtestTrades: Action = skewtapeAction({
   parameters: [
     param(
       "trades",
-      "The trades: each with venue, market_id, token_id, side (buy or sell), ts (ISO time), and size in contracts " +
-        "(or size_raw); price is read from fills or candles when not given.",
+      `The trades, 1 to ${MAX_TRADES}: each with venue, market_id, token_id, side (buy or sell), ts (ISO time), and ` +
+        "size in contracts (or size_raw); price (0 to 1) is read from fills or candles when not given.",
       {
         type: "array",
         items: {
@@ -74,7 +76,15 @@ export const backtestTrades: Action = skewtapeAction({
       type: "string",
       enum: ["fills", "candles", "none"],
     }),
-    param("candle_res", "Candle size when history is candles: 1m, 1h or 1d.", { type: "string", enum: ["1m", "1h", "1d"] }),
+    param("candle_res", "Candle size when history is candles: 1m, 1h (the default) or 1d.", {
+      type: "string",
+      enum: ["1m", "1h", "1d"],
+    }),
+    param(
+      "lookback_hours",
+      `How far before a trade its price is looked for: ${LOOKBACK_HOURS.fallback} hours unless given, at most ${LOOKBACK_HOURS.cap}.`,
+      { type: "number", minimum: 0, maximum: LOOKBACK_HOURS.cap },
+    ),
     param("on_missing_fee", "error (the default) or zero: what a trade with no fee row counts.", {
       type: "string",
       enum: ["error", "zero"],
@@ -86,7 +96,9 @@ export const backtestTrades: Action = skewtapeAction({
     const history = params.oneOf("history", ["fills", "candles", "none"] as const);
     const candleRes = params.oneOf("candle_res", ["1m", "1h", "1d"] as const);
     const onMissingFee = params.oneOf("on_missing_fee", ["error", "zero"] as const);
+    const lookbackHours = params.num("lookback_hours", 0, LOOKBACK_HOURS.cap) ?? LOOKBACK_HOURS.fallback;
     const result = await sk.backtest(trades, {
+      lookbackSeconds: lookbackHours * 3600,
       ...(asOf ? { asOf } : {}),
       ...(history ? { history } : {}),
       ...(candleRes ? { candleRes } : {}),
@@ -106,7 +118,7 @@ export const backtestTrades: Action = skewtapeAction({
         ? [`Warnings: ${result.warnings.slice(0, WARNINGS_SHOWN).map((w) => `${w.code} (${w.message})`).join("; ")}`]
         : []),
     ];
-    return { text: lines.join("\n"), data: { backtest: backtestToJSON(result) } };
+    return { text: lines.join("\n"), data: backtestToJSON(result) as Record<string, unknown> };
   },
   example: {
     user: "Backtest my trades: I bought 100 yes on polymarket market 0x8b2e at 0.42 on 2026-11-03.",

@@ -13,7 +13,7 @@ node --input-type=module -e "
 import plugin from '@skewtape/plugin-skewtape';
 const names = plugin.actions.map((a) => a.name);
 const ok = plugin.name === 'plugin-skewtape' && names.length === 15 && names.includes('SKEWTAPE_BACKTEST_ACROSS_VENUES') &&
-  names.includes('SKEWTAPE_LIST_VENUES') && plugin.providers.some((p) => p.name === 'SKEWTAPE_CAPABILITIES') &&
+  names.includes('SKEWTAPE_VENUES') && plugin.providers.some((p) => p.name === 'SKEWTAPE_CAPABILITIES') &&
   plugin.services.some((s) => s.serviceType === 'skewtape_feed');
 if (!ok) process.exit(1);
 console.log('loaded', plugin.name);

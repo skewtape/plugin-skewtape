@@ -9,12 +9,12 @@ import { listBundles } from "../actions/bundles";
 import {
   getMarket,
   getMatchedEvent,
-  listCandles,
-  listFees,
-  listFills,
-  listMatchedEvents,
-  listResolutions,
-  listVenues,
+  candles,
+  fees,
+  fills,
+  matchedEvents,
+  resolutions,
+  venues,
   searchMarkets,
 } from "../actions/data";
 import { watchFeed } from "../actions/watchFeed";
@@ -35,37 +35,37 @@ async function call(action: Action, parameters: Record<string, unknown> = {}): P
 
 // Answered, or refused for the plan with the plan error: anything else fails.
 function answeredOrPlan(result: ActionResult): void {
-  if (!result.success) expect((result.data as { error: { kind: string } }).error.kind).toBe("plan");
+  if (!result.success) expect((result.data as { error: { code: string } }).error.code).toBe("plan_required");
   expect(result.text).not.toContain("    at ");
 }
 
 live("live, on your key", () => {
   test("venues, markets, one market", async () => {
-    const venues = await call(listVenues);
-    expect(venues.success).toBe(true);
+    const listed = await call(venues);
+    expect(listed.success).toBe(true);
     const markets = await call(searchMarkets, { venue: "polymarket", status: ["open"], limit: 2 });
     expect(markets.success).toBe(true);
-    const rows = (markets.data as { markets: { venue: string; market_id: string }[] }).markets;
+    const rows = (markets.data as { items: { venue: string; market_id: string }[] }).items;
     expect(rows.length).toBeLessThanOrEqual(2);
     if (rows[0]) expect((await call(getMarket, { venue: rows[0].venue, market_id: rows[0].market_id })).success).toBe(true);
   });
 
   test("matched events, one matched event", async () => {
-    const list = await call(listMatchedEvents, { limit: 2 });
+    const list = await call(matchedEvents, { limit: 2 });
     expect(list.success).toBe(true);
-    const rows = (list.data as { matched_events: { event_id: string }[] }).matched_events;
+    const rows = (list.data as { items: { event_id: string }[] }).items;
     if (rows[0]) expect((await call(getMatchedEvent, { event_id: rows[0].event_id })).success).toBe(true);
   });
 
   test("resolutions and fees", async () => {
-    expect((await call(listResolutions, { limit: 2 })).success).toBe(true);
-    expect((await call(listFees, { limit: 2 })).success).toBe(true);
+    expect((await call(resolutions, { limit: 2 })).success).toBe(true);
+    expect((await call(fees, { limit: 2 })).success).toBe(true);
   });
 
   test("fills, candles and bundles answer, or name the plan that unlocks them", async () => {
     const since = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    answeredOrPlan(await call(listFills, { since, venue: "polymarket", limit: 2 }));
-    answeredOrPlan(await call(listCandles, { since, res: "1d", venue: "polymarket", limit: 2 }));
+    answeredOrPlan(await call(fills, { since, venue: "polymarket", limit: 2 }));
+    answeredOrPlan(await call(candles, { since, res: "1d", venue: "polymarket", limit: 2 }));
     answeredOrPlan(await call(listBundles));
   });
 

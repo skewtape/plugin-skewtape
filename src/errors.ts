@@ -12,6 +12,7 @@ import {
   InvalidRequestError,
   NotFoundError,
   QuotaExceededError,
+  QuoteError,
   RateLimitError,
   RuleMismatchError,
   ServerError,
@@ -19,20 +20,6 @@ import {
   VenueUnreachableError,
 } from "skewtape";
 import { NoKeyError, SETTINGS } from "./client";
-
-// What went wrong, in a word the agent can act on.
-export type ErrorKind =
-  | "no_key"
-  | "auth"
-  | "plan"
-  | "geoblock"
-  | "rate_limit"
-  | "quota"
-  | "invalid_input"
-  | "not_found"
-  | "venue"
-  | "server"
-  | "unexpected";
 
 // An input the action refuses before any call: a parameter missing, of the wrong type or out of range.
 export class InputError extends Error {
@@ -42,19 +29,20 @@ export class InputError extends Error {
   }
 }
 
+// An error as the agent can act on it. The codes and sentences are the skewtape toolkit's, as
+// langchain-skewtape answers them (eng5's toolkit spec), so every framework says the same: text is
+// "error <code>: <sentence>", and the fields the API gave come along.
 export interface Explained {
-  kind: ErrorKind;
+  code: string;
   text: string;
-  code?: string;
   plan?: string;
   upgradeUrl?: string;
   retryAfter?: number;
   resetsAt?: string;
+  blockReasonCode?: string;
   requestId?: string;
   docsUrl?: string;
 }
-
-const DASHBOARD = "https://dashboard.skewtape.com";
 
 // One line of the error's own message: never its stack, never longer than 300 characters.
 function said(error: unknown): string {
@@ -63,104 +51,80 @@ function said(error: unknown): string {
   return line.length > 300 ? `${line.slice(0, 297)}...` : line;
 }
 
-// An error as the agent can act on it: its kind, a sentence saying what to do, and the fields the API gave.
+function answer(code: string, sentence: string, error: unknown, extra: Partial<Explained> = {}): Explained {
+  const fields: Partial<Explained> = {};
+  if (error instanceof SkewtapeError) {
+    if (error.requestId) fields.requestId = error.requestId;
+    if (error.docsUrl) fields.docsUrl = error.docsUrl;
+  }
+  return { code, text: `error ${code}: ${sentence}`, ...fields, ...extra };
+}
+
 export function explain(error: unknown): Explained {
   const message = said(error);
-  const fields =
-    error instanceof SkewtapeError
-      ? {
-          ...(error.code ? { code: error.code } : {}),
-          ...(error.requestId ? { requestId: error.requestId } : {}),
-          ...(error.docsUrl ? { docsUrl: error.docsUrl } : {}),
-        }
-      : {};
   if (error instanceof NoKeyError) {
-    return {
-      kind: "no_key",
-      text: `No skewtape API key is set. Put the key in the character's secrets as ${SETTINGS.apiKey}; keys are made at ${DASHBOARD}. The sample backtest works without one.`,
-    };
+    return answer(
+      "unauthorized",
+      `no API key; set ${SETTINGS.apiKey} in the character's secrets (keys are made at https://dashboard.skewtape.com). The sample backtest needs none.`,
+      error,
+    );
   }
   if (error instanceof AuthenticationError) {
-    return {
-      kind: "auth",
-      text: `skewtape refused the API key: check ${SETTINGS.apiKey} in the character's secrets. A mistyped or revoked key is refused. (${message})`,
-      ...fields,
-    };
+    return answer("unauthorized", `the API key was refused (${message}); check ${SETTINGS.apiKey}`, error);
   }
   if (error instanceof ForbiddenPlanError) {
-    const plan = error.plan;
-    const upgrade = error.upgradeUrl;
-    return {
-      kind: "plan",
-      text:
-        `Not on this key's plan: ${message}.` +
-        (plan ? ` It needs the ${plan} plan.` : "") +
-        (upgrade ? ` Upgrade at ${upgrade}.` : ` Plans are at ${DASHBOARD}.`),
-      ...fields,
-      ...(plan ? { plan } : {}),
-      ...(upgrade ? { upgradeUrl: upgrade } : {}),
-    };
+    const { plan, upgradeUrl } = error;
+    return answer(
+      "plan_required",
+      `this needs the ${plan ?? "another"} plan (${message})${upgradeUrl ? `; upgrade at ${upgradeUrl}` : ""}`,
+      error,
+      { ...(plan ? { plan } : {}), ...(upgradeUrl ? { upgradeUrl } : {}) },
+    );
   }
   if (error instanceof BlockedError) {
-    return {
-      kind: "geoblock",
-      text: `Not served for this request's place (${error.blockReasonCode ?? error.code ?? "blocked"}): ${message}. Other venues and markets may still be served.`,
-      ...fields,
-    };
-  }
-  if (error instanceof RateLimitError) {
-    const wait = error.retryAfter;
-    return {
-      kind: "rate_limit",
-      text: `skewtape's rate limit was reached: ask again${wait !== undefined ? ` in ${wait} seconds` : " shortly"}.`,
-      ...fields,
-      ...(wait !== undefined ? { retryAfter: wait } : {}),
-    };
+    const reason = error.blockReasonCode;
+    return answer("blocked", `skewtape does not serve this data here (${reason ?? "blocked"}): ${message}`, error, {
+      ...(reason ? { blockReasonCode: reason } : {}),
+    });
   }
   if (error instanceof QuotaExceededError) {
-    return {
-      kind: "quota",
-      text: `This account's monthly call quota is used${error.resetsAt ? `; it resets at ${error.resetsAt}` : ""}. A higher plan has more calls: ${error.upgradeUrl ?? DASHBOARD}.`,
-      ...fields,
-      ...(error.resetsAt ? { resetsAt: error.resetsAt } : {}),
-    };
+    const { resetsAt, upgradeUrl } = error;
+    return answer(
+      "quota_exceeded",
+      `the plan's monthly quota is used up until ${resetsAt ?? "the first of next month"}${upgradeUrl ? `; upgrade at ${upgradeUrl}` : ""}`,
+      error,
+      { ...(resetsAt ? { resetsAt } : {}), ...(upgradeUrl ? { upgradeUrl } : {}) },
+    );
   }
+  if (error instanceof RateLimitError) {
+    const wait = error.retryAfter ?? 1;
+    return answer("rate_limited", `too many requests; retry after ${wait} s`, error, { retryAfter: wait });
+  }
+  if (error instanceof NotFoundError) return answer("not_found", message, error);
   if (error instanceof RuleMismatchError) {
-    return {
-      kind: "invalid_input",
-      text: `The matched event's markets do not resolve alike: ${message}. Ask again with allow_rule_mismatch true to quote across them anyway.`,
-      ...fields,
-    };
+    return answer("rule_mismatch", `${message}; pass allow_rule_mismatch=true to quote anyway`, error);
+  }
+  if (error instanceof VenueUnreachableError || error instanceof BookUnavailable) {
+    return answer("venue_unreachable", message, error);
   }
   if (
     error instanceof InputError ||
     error instanceof InvalidRequestError ||
     error instanceof InvalidQuoteInputError ||
-    error instanceof BacktestError
+    error instanceof ConfigurationError
   ) {
-    return { kind: "invalid_input", text: `Invalid input: ${message}`, ...fields };
+    return answer("invalid_input", message, error);
   }
-  if (error instanceof NotFoundError) {
-    return {
-      kind: "not_found",
-      text: `Not found: ${message}. On Free and History, matched events that resolved more than 30 days ago read as not found.`,
-      ...fields,
-    };
-  }
-  if (error instanceof VenueUnreachableError || error instanceof BookUnavailable) {
-    return { kind: "venue", text: `A venue could not be read: ${message}. Ask again shortly.`, ...fields };
+  if (error instanceof BacktestError) {
+    return { ...answer("backtest_error", message, error), text: `error backtest_error (${error.code ?? "backtest"}): ${message}` };
   }
   if (error instanceof ServerError) {
-    return {
-      kind: "server",
-      text: `skewtape answered with a server error: ask again shortly.${error.requestId ? ` Request id ${error.requestId}.` : ""}`,
-      ...fields,
-    };
+    return answer("server_error", `skewtape could not answer (request ${error.requestId ?? "unknown"}); try again later`, error);
   }
-  if (error instanceof ConfigurationError) {
-    return { kind: "invalid_input", text: `The skewtape client is not set up for this: ${message}`, ...fields };
-  }
-  return { kind: "unexpected", text: `skewtape could not answer: ${message}`, ...fields };
+  if (error instanceof QuoteError) return answer("quote_error", message, error);
+  if (error instanceof SkewtapeError) return answer(error.code ?? "skewtape_error", message, error);
+  const type = error instanceof Error ? error.name : typeof error;
+  return { code: "error", text: `error: ${type}: ${message}` };
 }
 
 // A failed action's result: the sentence for the agent, and the error's fields as data. No stack.

@@ -17,6 +17,11 @@ export class Params {
     return value === null || value === "" ? undefined : value;
   }
 
+  // The value as the planner gave it, for a shape the other readers do not cover.
+  given(name: string): unknown {
+    return this.value(name);
+  }
+
   str(name: string): string | undefined {
     const value = this.value(name);
     if (value === undefined) return undefined;

@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const get = (runtime = keyed()) => capabilitiesProvider.get(runtime, said("hi"), {} as State);
-const venues = (rate: string) => () => json({ data: [] }, 200, { "x-ratelimit-limit": rate });
+const rated = (rate: string) => () => json({ data: [] }, 200, { "x-ratelimit-limit": rate });
 
 describe("the capabilities provider", () => {
   test("without a key: only the sample works, and no call is made", async () => {
@@ -32,7 +32,7 @@ describe("the capabilities provider", () => {
   });
 
   test("with a key: one check, whose rate names the plan, then none for an hour", async () => {
-    const seen = routes({ "GET /v1/venues": venues("10") });
+    const seen = routes({ "GET /v1/venues": rated("10") });
     const runtime = keyed();
     const first = await get(runtime);
     expect(first.text).toContain("Plan: builder (from the rate the API advertises, 10 calls a second). It reads markets, every matched event, fills");
@@ -43,14 +43,14 @@ describe("the capabilities provider", () => {
   });
 
   test("the plan the live feed names comes first", async () => {
-    routes({ "GET /v1/venues": venues("10") });
+    routes({ "GET /v1/venues": rated("10") });
     const runtime = keyed();
     factsFor(runtime).feedPlan = "pro";
     expect((await get(runtime)).text).toContain("Plan: pro (named by the live feed).");
   });
 
   test("Free and History share a rate, and the provider says both", async () => {
-    routes({ "GET /v1/venues": venues("2") });
+    routes({ "GET /v1/venues": rated("2") });
     expect((await get()).text).toContain("Plan: free or history (from the rate the API advertises, 2 calls a second). It reads markets, resolutions, fees and venues");
   });
 
@@ -74,7 +74,7 @@ describe("the capabilities provider", () => {
   });
 
   test("names the feed service's state when it runs", async () => {
-    routes({ "GET /v1/venues": venues("25") });
+    routes({ "GET /v1/venues": rated("25") });
     const service = {
       status: () => ({
         state: "live",

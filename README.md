@@ -89,27 +89,27 @@ Put the key in the agent's environment, as `SKEWTAPE_API_KEY` (in its `.env` fil
 
 ## What the agent can do
 
-Each action reads the parameters the agent's planner fills, checks them before any call, and answers with text for the agent and the rows as data. A list returns a few rows unless asked for more, and never more than its cap: ask for a narrower filter instead.
+Each action reads the parameters the agent's planner fills, checks them before any call, and answers with text for the agent and the rows as data (`count`, `more` and `items` for a list). A list returns 20 rows unless asked, and never more than 100 a call: ask for a narrower filter instead.
 
-| Action | What it does | Rows: default, cap | Plans |
-| --- | --- | --- | --- |
-| `SKEWTAPE_LIST_VENUES` | The venues, and what skewtape holds for each and from when | all | every plan |
-| `SKEWTAPE_SEARCH_MARKETS` | Markets by words in the question, venue, status, category, close time | 10, 50 | every plan |
-| `SKEWTAPE_GET_MARKET` | One market: question, outcomes and their token ids, times, rules | one | every plan |
-| `SKEWTAPE_LIST_MATCHED_EVENTS` | Matched events: one question on several venues, whether their rules resolve alike | 10, 50 | every plan (Free and History: resolving in the last 30 days or later) |
-| `SKEWTAPE_GET_MATCHED_EVENT` | One matched event, venue by venue | one | as above |
-| `SKEWTAPE_LIST_FILLS` | Trades since a time, by venue, market or matched event | 20, 100 | Builder, Pro |
-| `SKEWTAPE_LIST_CANDLES` | 1m, 1h or 1d candles since a time | 20, 100 | every plan (Free and History: Polymarket daily) |
-| `SKEWTAPE_LIST_RESOLUTIONS` | Resolution steps by venue, market or time | 10, 50 | every plan |
-| `SKEWTAPE_LIST_FEES` | Each venue's taker fee schedule and the dates it applies | 10, 50 | every plan |
-| `SKEWTAPE_QUOTE` | A size of one outcome of a matched event: the best venue or a split, fees counted, from the venues' books at the time asked | up to 1,000,000 contracts | every plan |
-| `SKEWTAPE_LIST_BUNDLES` | The History snapshots and monthly deltas the key may download, and a bundle's files | 10, 50 files | Builder, Pro |
-| `SKEWTAPE_BUNDLE_DOWNLOAD_URL` | A signed link to one file of a bundle | one | Builder, Pro |
-| `SKEWTAPE_BACKTEST_TRADES` | Your own trades: each venue's fee at the time, resolutions, the PnL of each position | 200 trades | every plan (prices from fills need Builder or Pro) |
-| `SKEWTAPE_WATCH_FEED` | Watches the live feed for a while and reports what arrived | 15 s and 20 messages, 60 s and 50 | Builder, Pro (`event_spread`: Pro) |
-| `SKEWTAPE_BACKTEST_ACROSS_VENUES` | The sample backtest above | the sample | no key |
+| Action | What it does | Plans |
+| --- | --- | --- |
+| `SKEWTAPE_VENUES` | The venues, and what skewtape holds for each and from when | every plan |
+| `SKEWTAPE_SEARCH_MARKETS` | Markets by words in the question, venue, status, category, venue event, close time | every plan |
+| `SKEWTAPE_GET_MARKET` | One market: question, outcomes and their token ids, times, rules | every plan |
+| `SKEWTAPE_MATCHED_EVENTS` | Matched events: one question on several venues, whether their rules resolve alike, with the link flags (`same_day`, `same_source` and the rest) | every plan (Free and History: resolving in the last 30 days or later) |
+| `SKEWTAPE_GET_MATCHED_EVENT` | One matched event, venue by venue | as above |
+| `SKEWTAPE_FILLS` | Trades since a time, by venue, market or matched event | Builder, Pro |
+| `SKEWTAPE_CANDLES` | 1m, 1h or 1d candles since a time | every plan (Free and History: Polymarket daily) |
+| `SKEWTAPE_RESOLUTIONS` | Resolution steps by venue, market ids or time | every plan |
+| `SKEWTAPE_FEES` | Each venue's taker fee schedule and the dates it applies | every plan |
+| `SKEWTAPE_QUOTE` | A size of one outcome of a matched event: the best venue or a split, fees counted, from the venues' books at the time asked | every plan |
+| `SKEWTAPE_LIST_BUNDLES` | The History snapshots and monthly deltas the key may download, with their files | Builder, Pro |
+| `SKEWTAPE_DOWNLOAD_URL` | A signed link to one file of a bundle | Builder, Pro |
+| `SKEWTAPE_BACKTEST` | Your own trades, 1 to 50: each venue's fee at the time, resolutions, the PnL of each position | every plan (prices from fills need Builder or Pro) |
+| `SKEWTAPE_WATCH_FEED` | Watches the live feed for 10 seconds and 20 messages unless asked (at most 60 seconds and 100 messages), and reports what arrived | Builder, Pro (`event_spread`: Pro) |
+| `SKEWTAPE_BACKTEST_ACROSS_VENUES` | The sample backtest above | no key |
 
-The names match the tools of [langchain-skewtape](https://github.com/skewtape/langchain-skewtape): the action is `SKEWTAPE_` and the tool's name in capitals.
+Each name is `SKEWTAPE_` and the name of the same tool in [langchain-skewtape](https://github.com/skewtape/langchain-skewtape) in capitals, with the same inputs and caps.
 
 A signed download link works for anyone who holds it until it ends, so keep it to a private chat with the key's owner.
 
@@ -121,23 +121,24 @@ The provider `SKEWTAPE_CAPABILITIES` tells the agent, in text, what these action
 
 With `SKEWTAPE_FEED_TOPICS` set, the service `skewtape_feed` holds one feed connection for those channels while the agent runs. After a drop it resumes from the last event it saw, waiting longer each time it fails (5 seconds, doubling to 5 minutes). A refusal no new connection can fix (the key, the plan, the place, the subscription) ends it, and the provider says why. Stopping the agent closes the connection.
 
-`SKEWTAPE_WATCH_FEED` watches for at most 60 seconds and 50 messages, then reports what arrived: on the service's connection when it is open on the asked channels, else on a connection of its own that it closes. A watch reports events as they happened while it watched: the feed is live data, so a chat that shows it shows prices of that moment.
+`SKEWTAPE_WATCH_FEED` watches for at most 60 seconds and 100 messages, then reports what arrived and why it stopped: on the service's connection when it is open on the asked channels, else on a connection of its own that it closes. A watch reports events as they happened while it watched: the feed is live data, so a chat that shows it shows prices of that moment.
 
 ### When something goes wrong
 
-The agent gets one sentence it can act on, and the error's fields as data, never a stack:
+The agent gets one line it can act on, `error <code>: <sentence>`, and the error's fields as data, never a stack. The codes are the same in every skewtape toolkit:
 
-| Kind | The agent is told |
+| Code | The agent is told |
 | --- | --- |
-| `no_key` | to set `SKEWTAPE_API_KEY`, and where keys are made |
-| `auth` | the key was refused: check it |
-| `plan` | the plan that unlocks it, and the upgrade link |
-| `geoblock` | the data is not served for this place, with its reason code |
-| `rate_limit` | when to ask again (after the SDK's own retries) |
-| `quota` | the monthly quota is used, and when it resets |
+| `unauthorized` | no key is set (and where to set one), or the key was refused: check `SKEWTAPE_API_KEY` |
+| `plan_required` | the plan that unlocks it, and the upgrade link |
+| `blocked` | skewtape does not serve this data here, with its reason code |
+| `rate_limited` | when to retry (after the SDK's own retries) |
+| `quota_exceeded` | the monthly quota is used up, until when |
 | `invalid_input` | which parameter is missing or wrong, before any call |
 | `not_found` | no such row (on Free and History, also a matched event out of the window) |
-| `venue`, `server` | ask again shortly, with the request id |
+| `rule_mismatch` | the matched event's markets do not resolve alike: `allow_rule_mismatch` quotes them anyway |
+| `venue_unreachable`, `server_error` | try again later, with the request id |
+| `backtest_error`, `quote_error` | what the SDK's backtest or quote refused |
 
 ## Answers from a recorded run
 
@@ -159,7 +160,7 @@ It is notebook 01 of the skewtape sample, as a function. The code is `src/backte
 ## Limits
 
 - **No orders.** The plugin reads data and quotes; it routes and places nothing.
-- **Caps.** Each list action returns at most its cap a call (the table above), a backtest at most 200 trades, a watch at most 60 seconds and 50 messages. Every call counts on your key's monthly quota.
+- **Caps.** A list returns at most 100 rows a call, a backtest takes at most 50 trades, a watch lasts at most 60 seconds and 100 messages. Every call counts on your key's monthly quota.
 - **The sample: one week.** It covers seven days and about 260 matched events. That is too short to draw a rule about the market from.
 - **The sample: hourly candles.** Orders and depth are not in the sample, so its gap is a measure of closing prices, not of what a fill would have paid.
 - **Fees from the schedule,** not from each fill. A venue rounds each order's fee, so a real fill can differ by a fraction of a cent.

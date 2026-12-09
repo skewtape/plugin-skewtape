@@ -3,16 +3,16 @@
 import type { Plugin } from "@elizaos/core";
 import { backtestAcrossVenues } from "./actions/backtestAcrossVenues";
 import { backtestTrades } from "./actions/backtestTrades";
-import { bundleDownloadUrl, listBundles } from "./actions/bundles";
+import { downloadUrl, listBundles } from "./actions/bundles";
 import {
   getMarket,
   getMatchedEvent,
-  listCandles,
-  listFees,
-  listFills,
-  listMatchedEvents,
-  listResolutions,
-  listVenues,
+  candles,
+  fees,
+  fills,
+  matchedEvents,
+  resolutions,
+  venues,
   searchMarkets,
 } from "./actions/data";
 import { quote } from "./actions/quote";
@@ -24,18 +24,18 @@ import { SkewtapeFeedService } from "./services/feed";
 // Every action on the agent's own key, and the sample backtest that needs none. Order routing and execution
 // are not part of this plugin.
 export const skewtapeActions = [
-  listVenues,
+  venues,
   searchMarkets,
   getMarket,
-  listMatchedEvents,
+  matchedEvents,
   getMatchedEvent,
-  listFills,
-  listCandles,
-  listResolutions,
-  listFees,
+  fills,
+  candles,
+  resolutions,
+  fees,
   quote,
   listBundles,
-  bundleDownloadUrl,
+  downloadUrl,
   backtestTrades,
   watchFeed,
   backtestAcrossVenues,

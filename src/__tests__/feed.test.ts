@@ -52,7 +52,7 @@ describe("the feed service", () => {
 
   test("says a key is needed when topics are named without one", async () => {
     const service = await started(runtimeWith({ SKEWTAPE_FEED_TOPICS: "trades" }));
-    expect(service.status()).toMatchObject({ state: "failed", problem: { kind: "no_key" } });
+    expect(service.status()).toMatchObject({ state: "failed", problem: { code: "unauthorized" } });
     expect(FakeSocket.opened).toHaveLength(0);
   });
 
@@ -126,7 +126,7 @@ describe("the feed service", () => {
     const runtime = runtimeWith(feedSettings);
     const service = await started(runtime);
     await until(() => service.status().state === "failed", "the refusal");
-    expect(service.status().problem?.kind).toBe("plan");
+    expect(service.status().problem?.code).toBe("plan_required");
     const opened = FakeSocket.opened.length;
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(FakeSocket.opened.length).toBe(opened);
@@ -158,7 +158,7 @@ describe("the watch action", () => {
     expect(result.success).toBe(true);
     expect(result.text).toBe(
       [
-        "Watched trades for up to 15 seconds: 3 messages (trade 3).",
+        "Watched trades for up to 10 seconds: 3 messages (trade 3); it stopped as it had max_messages.",
         "Latest:",
         "- 2026-12-02T10:00:00Z trades/trade limitless m-1 buy 2.5 at 0.42",
         "- 2026-12-02T10:00:00Z trades/trade limitless m-1 buy 2.5 at 0.42",
@@ -167,6 +167,23 @@ describe("the watch action", () => {
     );
     expect(FakeSocket.opened).toHaveLength(1);
     await until(() => FakeSocket.opened[0].closed !== undefined, "the socket closed");
+  });
+
+  test("subscribes to the markets asked, as objects or written venue:market_id", async () => {
+    quickClock(2_000);
+    FakeSocket.reset({ onSubscribe: (socket) => socket.push(tradeEvent(101)) });
+    await watch(
+      { topics: ["trades"], markets: [{ venue: "polymarket", market_id: "0xabc" }, "kalshi:KXEX-26DEC"], max_messages: 1 },
+      runtimeWith({ SKEWTAPE_API_KEY: KEY }),
+    );
+    expect(FakeSocket.opened[0].sent[1]).toMatchObject({
+      op: "subscribe",
+      topics: ["trades"],
+      markets: [
+        { venue: "polymarket", market_id: "0xabc" },
+        { venue: "kalshi", market_id: "KXEX-26DEC" },
+      ],
+    });
   });
 
   test("ends at its time window when little arrives, and holds seconds to the cap", async () => {
@@ -178,7 +195,8 @@ describe("the watch action", () => {
     FakeSocket.reset({ onSubscribe: (socket) => socket.push(tradeEvent(101)) });
     const result = await watch({ topics: "trades", seconds: 600 }, runtimeWith({ SKEWTAPE_API_KEY: KEY }));
     expect(asked).toBe(WATCH.maxSeconds * 1000);
-    expect(result.text).toStartWith(`Watched trades for up to ${WATCH.maxSeconds} seconds: `);
+    expect(result.text).toStartWith(`Watched trades for up to ${WATCH.maxSeconds} seconds: 1 messages (trade 1); it stopped as its time ran out.`);
+    expect(result.data).toMatchObject({ count: 1, stopped: "seconds" });
     await until(() => FakeSocket.opened[0].closed !== undefined, "the socket closed");
   });
 
@@ -189,16 +207,16 @@ describe("the watch action", () => {
     });
     const result = await watch({ topics: ["event_spread"] }, runtimeWith({ SKEWTAPE_API_KEY: KEY }));
     expect(result.success).toBe(false);
-    expect((result.data as { error: { kind: string } }).error.kind).toBe("plan");
-    expect(result.text).toContain("Upgrade at https://www.skewtape.com/pricing");
+    expect((result.data as { error: { code: string } }).error.code).toBe("plan_required");
+    expect(result.text).toContain("upgrade at https://www.skewtape.com/pricing");
   });
 
   test("refuses an unknown topic and a bad market before connecting", async () => {
     const runtime = runtimeWith({ SKEWTAPE_API_KEY: KEY });
     expect((await watch({ topics: ["prices"] }, runtime)).text).toBe(
-      "Invalid input: no topic prices: the topics are markets, resolutions, trades, matched_events, event_spread",
+      "error invalid_input: no topic prices: the topics are markets, resolutions, trades, matched_events, event_spread",
     );
-    expect((await watch({}, runtime)).text).toStartWith("Invalid input: topics is required");
+    expect((await watch({}, runtime)).text).toStartWith("error invalid_input: topics is required");
     expect((await watch({ topics: ["trades"], markets: ["0xabc"] }, runtime)).text).toContain("venue:market_id");
     expect(FakeSocket.opened).toHaveLength(0);
   });
@@ -219,7 +237,9 @@ describe("the watch action", () => {
     await until(() => service.status().received === 1, "the first trade");
     hooks.sleep = () => new Promise((resolve) => setTimeout(resolve, 200));
     const result = await watch({ topics: ["trades"], max_messages: 2 }, runtime);
-    expect(result.text).toStartWith("Watched trades for up to 15 seconds on the agent's open feed connection: 2 messages (trade 2).");
+    expect(result.text).toStartWith(
+      "Watched trades for up to 10 seconds on the agent's open feed connection: 2 messages (trade 2); it stopped as it had max_messages.",
+    );
     expect((result.data as { shared_connection: boolean }).shared_connection).toBe(true);
     expect(FakeSocket.opened).toHaveLength(1);
     await service.stop();

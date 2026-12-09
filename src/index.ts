@@ -3,7 +3,7 @@
 export { skewtapeActions, skewtapePlugin, skewtapePlugin as default } from "./plugin";
 export { SkewtapeFeedService, FEED_SERVICE, FEED_TOPICS } from "./services/feed";
 export { capabilitiesProvider } from "./providers/capabilities";
-export { explain, type ErrorKind, type Explained } from "./errors";
+export { explain, type Explained } from "./errors";
 export { SETTINGS } from "./client";
 export { runBacktest, formatReport, DEFAULT_CARRY_HOURS } from "./backtest";
 export type { BacktestResult, Sample } from "./backtest";

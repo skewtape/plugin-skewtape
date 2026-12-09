@@ -13,12 +13,12 @@ import { backtestTrades } from "./actions/backtestTrades";
 import { listBundles } from "./actions/bundles";
 import {
   getMatchedEvent,
-  listCandles,
-  listFees,
-  listFills,
-  listMatchedEvents,
-  listResolutions,
-  listVenues,
+  candles,
+  fees,
+  fills,
+  matchedEvents,
+  resolutions,
+  venues,
   searchMarkets,
 } from "./actions/data";
 import { capabilitiesProvider } from "./providers/capabilities";
@@ -52,7 +52,7 @@ async function record(asked: string, action: Action, parameters: Record<string, 
 
 const recordedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
 
-await record("Which venues does skewtape cover?", listVenues);
+await record("Which venues does skewtape cover?", venues);
 await record("Kalshi markets that closed on 30 November 2026", searchMarkets, {
   venue: "kalshi",
   close_after: "2026-11-30",
@@ -60,36 +60,36 @@ await record("Kalshi markets that closed on 30 November 2026", searchMarkets, {
   sort: "close_at",
   limit: 3,
 });
-const events = await record("Matched events whose markets resolve alike", listMatchedEvents, {
+const listed = await record("Matched events whose markets resolve alike", matchedEvents, {
   resolution_equal: true,
   sort: "event_id",
   limit: 3,
 });
-const first = (events.data as { matched_events?: { event_id: string }[] } | undefined)?.matched_events?.[0];
+const first = (listed.data as { items?: { event_id: string }[] } | undefined)?.items?.[0];
 if (first) await record("One matched event", getMatchedEvent, { event_id: first.event_id });
-await record("Polymarket fills in one past minute", listFills, {
+await record("Polymarket fills in one past minute", fills, {
   venue: "polymarket",
   since: "2026-12-01T12:00:00Z",
   until: "2026-12-01T12:01:00Z",
   leg: "taker",
   limit: 3,
 });
-await record("Daily Polymarket candles of one past week", listCandles, {
+await record("Daily Polymarket candles of one past week", candles, {
   venue: "polymarket",
   res: "1d",
   since: "2026-11-24",
   until: "2026-12-01",
   limit: 3,
 });
-const resolutions = await record("Kalshi resolutions on 30 November 2026", listResolutions, {
+const steps = await record("Kalshi resolutions on 30 November 2026", resolutions, {
   venue: "kalshi",
   resolved_after: "2026-11-30",
   resolved_before: "2026-12-01",
   limit: 3,
 });
-await record("Kalshi's fee schedule", listFees, { venue: "kalshi", limit: 3 });
+await record("Kalshi's fee schedule", fees, { venue: "kalshi", limit: 3 });
 await record("Bundles this key may download", listBundles);
-const resolved = (resolutions.data as { resolutions?: { venue: string; market_id: string }[] } | undefined)?.resolutions?.[0];
+const resolved = (steps.data as { items?: { venue: string; market_id: string }[] } | undefined)?.items?.[0];
 if (resolved) {
   await record("A backtest of one made-up trade on a market that resolved", backtestTrades, {
     trades: [

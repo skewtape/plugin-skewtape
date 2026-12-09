@@ -8,8 +8,8 @@ import { amount, clip } from "../format";
 import { FEED_SERVICE, FEED_TOPICS, marketsOf, notePlan, type SkewtapeFeedService, type Subscription } from "../services/feed";
 import { param, skewtapeAction } from "./factory";
 
-// How long a watch lasts and how many messages it keeps: small defaults, hard caps.
-export const WATCH = { seconds: 15, maxSeconds: 60, messages: 20, maxMessages: 50 } as const;
+// How long a watch lasts and how many messages it keeps: the toolkit's defaults and caps.
+export const WATCH = { seconds: 10, maxSeconds: 60, messages: 20, maxMessages: 100 } as const;
 const LINES_SHOWN = 10;
 
 function str(value: unknown): string | undefined {
@@ -54,58 +54,80 @@ function serviceFor(runtime: IAgentRuntime, asked: Subscription): SkewtapeFeedSe
 
 const TIMEOUT = Symbol("timeout");
 
+// Why a watch ended: it had max_messages, its time ran out, or the feed closed.
+export type Stopped = "max_messages" | "seconds" | "closed";
+
+interface Watched {
+  messages: FeedMessage[];
+  stopped: Stopped;
+}
+
 // Messages from the service's connection for the window, kept to the asked topics.
-async function fromService(service: SkewtapeFeedService, topics: string[], ms: number, max: number): Promise<FeedMessage[]> {
-  const got: FeedMessage[] = [];
+async function fromService(service: SkewtapeFeedService, topics: string[], ms: number, max: number): Promise<Watched> {
+  const messages: FeedMessage[] = [];
   let done: (() => void) | undefined;
-  const full = new Promise<void>((resolve) => {
-    done = resolve;
+  const full = new Promise<"full">((resolve) => {
+    done = () => resolve("full");
   });
   const stop = service.listen((message) => {
     if (message.op === "event" && !topics.includes(String(message.topic))) return;
-    if (got.length < max) got.push(message);
-    if (got.length >= max) done?.();
+    if (messages.length < max) messages.push(message);
+    if (messages.length >= max) done?.();
   });
   try {
-    await Promise.race([full, hooks.sleep(ms)]);
+    const first = await Promise.race([full, hooks.sleep(ms).then(() => TIMEOUT)]);
+    return { messages, stopped: first === "full" ? "max_messages" : "seconds" };
   } finally {
     stop();
   }
-  return got;
 }
 
 // Messages from a connection of its own for the window; closed before it returns.
-async function fromStream(
-  sk: Skewtape,
-  runtime: IAgentRuntime,
-  asked: Subscription,
-  ms: number,
-  max: number,
-): Promise<FeedMessage[]> {
+async function fromStream(sk: Skewtape, runtime: IAgentRuntime, asked: Subscription, ms: number, max: number): Promise<Watched> {
   const stream = sk.stream({
     ...asked,
-    maxReconnects: 1,
+    maxReconnects: 2,
     ...(hooks.WebSocket ? { WebSocket: hooks.WebSocket } : {}),
   });
-  const got: FeedMessage[] = [];
+  const messages: FeedMessage[] = [];
   const it = stream[Symbol.asyncIterator]();
   const window = hooks.sleep(ms).then(() => TIMEOUT);
+  let stopped: Stopped = "max_messages";
   try {
-    while (got.length < max) {
+    while (messages.length < max) {
       const next = it.next();
       const first = await Promise.race([next, window]);
       if (typeof first === "symbol") {
         next.catch(() => {});
+        stopped = "seconds";
         break;
       }
-      if (first.done) break;
-      got.push(first.value);
+      if (first.done) {
+        stopped = "closed";
+        break;
+      }
+      messages.push(first.value);
     }
   } finally {
     notePlan(runtime, stream);
     stream.close();
   }
-  return got;
+  return { messages, stopped };
+}
+
+// The markets to keep, as objects ({venue, market_id}) or written venue:market_id.
+function marketsParam(raw: unknown): Subscription["markets"] {
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const items = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : undefined;
+  if (items === undefined) throw new InputError("markets must be a list of {venue, market_id}");
+  const out = items.map((item) => {
+    if (typeof item === "string") return marketsOf([item.trim()])?.[0];
+    if (item && typeof item === "object" && typeof item.venue === "string" && typeof item.market_id === "string") {
+      return { venue: item.venue, market_id: item.market_id };
+    }
+    throw new InputError("markets must be a list of {venue, market_id}");
+  });
+  return out.length > 0 ? (out as NonNullable<Subscription["markets"]>) : undefined;
 }
 
 export const watchFeed: Action = skewtapeAction({
@@ -117,16 +139,23 @@ export const watchFeed: Action = skewtapeAction({
     `unless asked, at most ${WATCH.maxSeconds} seconds and ${WATCH.maxMessages} messages. Builder and Pro plans.`,
   asks: /watch|live|stream|feed|as (it|they) happen|real.?time|listen/i,
   parameters: [
-    param("topics", `Topics to watch: ${FEED_TOPICS.join(", ")}.`, { type: "array", items: { type: "string", enum: [...FEED_TOPICS] } }, true),
+    param("topics", `Topics to watch, one or more of: ${FEED_TOPICS.join(", ")}.`, { type: "array", items: { type: "string", enum: [...FEED_TOPICS] } }, true),
     param("venues", "Venue keys to keep.", { type: "array", items: { type: "string" } }),
-    param("markets", "Markets to keep, each written venue:market_id.", { type: "array", items: { type: "string" } }),
+    param("markets", "Markets to keep, each {venue, market_id}.", {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { venue: { type: "string" }, market_id: { type: "string" } },
+        required: ["venue", "market_id"],
+      },
+    }),
     param("events", "Matched event ids, for the matched_events and event_spread topics.", { type: "array", items: { type: "string" } }),
-    param("seconds", `How long to watch: ${WATCH.seconds} when not given, at most ${WATCH.maxSeconds}.`, {
+    param("seconds", `How long to watch: more than 0, ${WATCH.seconds} when not given, at most ${WATCH.maxSeconds}.`, {
       type: "number",
-      minimum: 1,
+      minimum: 0,
       maximum: WATCH.maxSeconds,
     }),
-    param("max_messages", `Stop after this many messages: ${WATCH.messages} when not given, at most ${WATCH.maxMessages}.`, {
+    param("max_messages", `Stop after this many messages: 1 to ${WATCH.maxMessages}, ${WATCH.messages} when not given.`, {
       type: "number",
       minimum: 1,
       maximum: WATCH.maxMessages,
@@ -138,7 +167,7 @@ export const watchFeed: Action = skewtapeAction({
     const unknown = topics.filter((topic) => !(FEED_TOPICS as readonly string[]).includes(topic));
     if (unknown.length > 0) throw new InputError(`no topic ${unknown.join(", ")}: the topics are ${FEED_TOPICS.join(", ")}`);
     const venues = params.list("venues");
-    const markets = marketsOf(params.list("markets"));
+    const markets = marketsParam(params.given("markets"));
     const events = params.list("events");
     const asked: Subscription = {
       topics,
@@ -146,10 +175,10 @@ export const watchFeed: Action = skewtapeAction({
       ...(markets ? { markets } : {}),
       ...(events ? { events } : {}),
     };
-    const seconds = Math.min(params.num("seconds", 1, 1_000_000) ?? WATCH.seconds, WATCH.maxSeconds);
+    const seconds = Math.min(params.num("seconds", 0.001, 1_000_000) ?? WATCH.seconds, WATCH.maxSeconds);
     const max = Math.floor(Math.min(params.num("max_messages", 1, 1_000_000) ?? WATCH.messages, WATCH.maxMessages));
     const service = serviceFor(runtime, asked);
-    const messages = service
+    const { messages, stopped } = service
       ? await fromService(service, asked.topics, seconds * 1000, max)
       : await fromStream(sk, runtime, asked, seconds * 1000, max);
     const counts: Record<string, number> = {};
@@ -160,14 +189,16 @@ export const watchFeed: Action = skewtapeAction({
     const tally = Object.entries(counts)
       .map(([key, n]) => `${key} ${n}`)
       .join(", ");
+    const why = { max_messages: "it had max_messages", seconds: "its time ran out", closed: "the feed closed" }[stopped];
     const head =
       `Watched ${asked.topics.join(", ")} for up to ${seconds} seconds` +
       `${service ? " on the agent's open feed connection" : ""}: ${messages.length} messages` +
-      (messages.length > 0 ? ` (${tally}).` : ".");
+      (messages.length > 0 ? ` (${tally})` : "") +
+      `; it stopped as ${why}.`;
     const shown = messages.slice(-LINES_SHOWN).map((m) => `- ${describe(m)}`);
     return {
       text: [head, ...(shown.length > 0 ? [`Latest${messages.length > LINES_SHOWN ? ` ${LINES_SHOWN}` : ""}:`, ...shown] : [])].join("\n"),
-      data: { topics: asked.topics, seconds, messages, counts, shared_connection: service !== undefined },
+      data: { count: messages.length, stopped, messages, shared_connection: service !== undefined },
     };
   },
   example: {

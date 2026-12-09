@@ -2,12 +2,9 @@
 
 import type { Action } from "@elizaos/core";
 import type { Leg } from "skewtape";
+import { InputError } from "../errors";
 import { micros } from "../format";
 import { param, skewtapeAction } from "./factory";
-
-// The largest quote asked for, in contracts: a quote reads every member's book, and a larger size only walks
-// further down books an agent's user would not take in one go.
-export const MAX_QUOTE_SIZE = 1_000_000;
 
 function legLine(leg: Leg): string {
   return (
@@ -25,16 +22,17 @@ export const quote: Action = skewtapeAction({
   asks: /quote|best (venue|price)|cheapest|how much (to|would)|cost to (buy|sell)/i,
   parameters: [
     param("event_id", "The matched event's id.", { type: "string" }, true),
-    param("outcome", 'The outcome to take, as the members\' outcome maps name it ("yes", "no", ...).', { type: "string" }, true),
+    param("outcome", 'The outcome to take: "yes" or "no", as the members\' outcome maps name it.', { type: "string" }, true),
     param("side", "buy or sell.", { type: "string", enum: ["buy", "sell"] }, true),
-    param("size", `Contracts, up to six decimals, at most ${MAX_QUOTE_SIZE}.`, { type: "number", minimum: 0, maximum: MAX_QUOTE_SIZE }, true),
-    param("allow_rule_mismatch", "true quotes members whose rules differ, with a warning.", { type: "boolean" }),
+    param("size", "Contracts, more than 0, up to six decimals.", { type: "number", minimum: 0 }, true),
+    param("allow_rule_mismatch", "true quotes members whose rules differ, with a warning; false by default.", { type: "boolean" }),
   ],
   run: async ({ sk, params }) => {
     const eventId = params.need("event_id");
     const outcome = params.need("outcome");
     const side = params.needOneOf("side", ["buy", "sell"] as const);
-    const size = params.needNum("size", 0.000001, MAX_QUOTE_SIZE);
+    const size = params.needNum("size", 0, Number.MAX_SAFE_INTEGER);
+    if (size <= 0) throw new InputError("size must be more than 0");
     const allowRuleMismatch = params.bool("allow_rule_mismatch");
     const q = await sk.quote(eventId, { outcome, side, size, ...(allowRuleMismatch ? { allowRuleMismatch } : {}) });
     const verb = side === "buy" ? "buying" : "selling";
@@ -57,7 +55,7 @@ export const quote: Action = skewtapeAction({
     }
     if (q.warnings.length > 0) lines.push(`Warnings: ${q.warnings.join(", ")}`);
     lines.push("Read from the venues' books at the time asked; it places nothing.");
-    return { text: lines.join("\n"), data: { quote: q } };
+    return { text: lines.join("\n"), data: q };
   },
   example: {
     user: "What is the cheapest way to buy 200 yes on matched event me_01J8?",
