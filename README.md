@@ -40,39 +40,52 @@ Use the folder name `unzip` made for `skewtape-sample-DATE`. It prints that samp
 
 ## Use it in an agent
 
-Add the plugin to a character, as the [plugin guide](https://docs.elizaos.ai/guides/create-a-plugin) shows. The agent needs a model plugin and your own key for it, and your own skewtape key for everything but the sample. Keys are made in the [dashboard](https://dashboard.skewtape.com); every call counts on that key's account, its plan and its monthly quota.
-
-From npm, the package is `@skewtape/plugin-skewtape`:
+The agent needs the plugin, `@elizaos/plugin-sql` (its database), `@elizaos/plugin-assistant` (its message loop) and a model plugin, here `@elizaos/plugin-anthropic` with your own key, all on `@elizaos/core` 2.0.5. It also needs your own skewtape key for everything but the sample. Keys are made in the [dashboard](https://dashboard.skewtape.com); every call counts on that key's account, its plan and its monthly quota.
 
 ```bash
-bun add @skewtape/plugin-skewtape
+bun add @skewtape/plugin-skewtape @elizaos/core@2.0.5 @elizaos/plugin-anthropic@2.0.5 @elizaos/plugin-sql@2.0.5 @elizaos/plugin-assistant@2.0.5
 ```
 
-From a checkout, build it and list `./plugin-skewtape` instead:
-
-```bash
-bun run build
-```
+Save this as `hello_eliza.ts`, set `SKEWTAPE_API_KEY` and `ANTHROPIC_API_KEY`, and run `bun run hello_eliza.ts`:
 
 ```typescript
-// src/character.ts
-export const character: Character = {
-  name: "Eliza",
-  plugins: [
-    "@elizaos/plugin-sql",
-    // a model plugin, for example @elizaos/plugin-anthropic or @elizaos/plugin-openai
-    "@elizaos/plugin-anthropic",
-    "@elizaos/plugin-bootstrap",
-    "@skewtape/plugin-skewtape", // or "./plugin-skewtape", from a checkout
-  ],
-  // Your skewtape key, from the environment: never in the character file itself.
-  secrets: { SKEWTAPE_API_KEY: process.env.SKEWTAPE_API_KEY },
-  settings: {
-    // Optional: the live feed the agent holds open (Builder and Pro), below.
-    SKEWTAPE_FEED_TOPICS: "matched_events,resolutions",
+import { AgentRuntime, ChannelType, stringToUuid } from "@elizaos/core";
+import anthropic from "@elizaos/plugin-anthropic";
+import sql from "@elizaos/plugin-sql";
+import assistant from "@elizaos/plugin-assistant";
+import skewtape from "@skewtape/plugin-skewtape";
+
+const [entityId, roomId, worldId] = [stringToUuid("you"), stringToUuid("hello-room"), stringToUuid("hello-world")];
+// An in-memory database: nothing is written to disk, and every run starts clean.
+process.env.PGLITE_DATA_DIR ??= "memory://";
+const runtime = new AgentRuntime({
+  character: {
+    name: "Analyst",
+    bio: ["Reads skewtape's data before answering."],
+    secrets: { SKEWTAPE_API_KEY: process.env.SKEWTAPE_API_KEY!, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY! },
+    // The plugin's actions are for users the agent trusts: make this script's sender its owner.
+    settings: { ELIZA_ADMIN_ENTITY_ID: entityId, ANTHROPIC_SMALL_MODEL: "claude-sonnet-5-5", ANTHROPIC_LARGE_MODEL: "claude-sonnet-5-5" },
   },
-};
+  plugins: [sql, assistant, anthropic, skewtape],
+});
+// With a model key for chat only, elizaOS logs one warning about embeddings: the reply still comes.
+await runtime.initialize();
+await runtime.ensureConnection({ entityId, roomId, worldId, userName: "you", source: "script", type: ChannelType.DM });
+const text = "Pull one matched event that resolves alike and has a member on Kalshi. List each member's venue and market id.";
+const message = { id: stringToUuid("hello-1"), entityId, roomId, agentId: runtime.agentId, content: { text, source: "script", channelType: ChannelType.DM } };
+await runtime.messageService!.handleMessage(runtime, message, async (reply) => {
+  console.log(reply.text);
+  return [];
+});
+await runtime.stop();
+process.exit(0); // the database keeps the process open
 ```
+
+- **Who may call the actions:** the USER role or higher. The script makes its sender the agent's owner with `ELIZA_ADMIN_ENTITY_ID`.
+- **The database:** a file database needs `SECRET_SALT` to read a stored setting on the next run; the script uses the in-memory one.
+- **The live feed:** add `SKEWTAPE_FEED_TOPICS` to the character's `settings` (see below) to hold it open.
+
+From a checkout, run `bun run build` and import the plugin from `./dist/index.js` instead.
 
 Put the key in the agent's environment, as `SKEWTAPE_API_KEY` (in its `.env` file, or exported in its shell). The commands below that need a key read it from there too.
 
