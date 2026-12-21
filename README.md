@@ -71,7 +71,7 @@ const runtime = new AgentRuntime({
 // With a model key for chat only, elizaOS logs one warning about embeddings: the reply still comes.
 await runtime.initialize();
 await runtime.ensureConnection({ entityId, roomId, worldId, userName: "you", source: "script", type: ChannelType.DM });
-const text = "Pull one matched event that resolves alike and has a member on Kalshi. List each member's venue and market id.";
+const text = "Pull one matched event that resolves alike and has a member on Polymarket. List each member's venue and market id.";
 const message = { id: stringToUuid("hello-1"), entityId, roomId, agentId: runtime.agentId, content: { text, source: "script", channelType: ChannelType.DM } };
 await runtime.messageService!.handleMessage(runtime, message, async (reply) => {
   console.log(reply.text);
@@ -157,6 +157,7 @@ The agent gets one line it can act on, `error <code>: <sentence>`, and the error
 
 ## Answers from a recorded run
 
+<!-- recorded run: start -->
 What the agent got on 2026-12-09 10:48 UTC, with plugin-skewtape 0.2.0 on a key on the Pro plan, from `bun run record`: past, dated windows, not live data. The whole run, with the market search, the resolutions, the fees and a backtest, is in [examples/recorded-run.md](examples/recorded-run.md). No quote and no feed in it: both read prices as they are when asked.
 
 What the provider tells the agent:
@@ -235,6 +236,7 @@ The bundles a Pro key may download, cut here:
 - skewtape-delta-2026-12: Monthly delta 2026-12, 42 files, 24.9 GB
   - ...
 ```
+<!-- recorded run: end -->
 
 To record your own, set `SKEWTAPE_API_KEY` and run:
 
@@ -242,7 +244,7 @@ To record your own, set `SKEWTAPE_API_KEY` and run:
 bun run record
 ```
 
-It runs ten read-only actions and the provider on the same windows (about fifteen calls on your key's monthly quota) and writes `examples/recorded-run.md` with the date of the run.
+It runs eleven read-only actions and the provider on the same windows (about sixteen calls on your key's monthly quota), writes `examples/recorded-run.md` with the date of the run, and writes this section's excerpt of it. Every answer keeps its ids, status, times and numbers, never a market's text: a question, a rule or a rule note of any venue is written `(text left out)`.
 
 ## What the sample backtest measures
 
