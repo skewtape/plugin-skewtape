@@ -6,15 +6,15 @@ Without a key it still runs one thing: a backtest across venues on a free, dated
 
 When two venues list the same event and their markets resolve alike, a Yes on one and a No on the other pay one dollar together. The sample backtest measures how far those two prices stray from one dollar, hour by hour, before and after each venue's taker fee.
 
-On the sample of 7 Dec 2026: 61 links across venues, 844 hours, and a median gap of 1.00¢ before fees and 0.75¢ after.
+On the sample of 22 Dec 2026: 23 links across venues, 256 hours, and a median gap of 1.10¢ before fees and 0.77¢ after.
 
 It reads one static, dated sample of one past week. No key, no account, no live prices.
 
 ```text
-skewtape sample 2026-12-07 (static, dated): 2026-11-30 to 2026-12-07
-matched events read: 261; resolving alike: 238
-links resolving alike with common hours: 61; hours: 844 (605 with a carried price)
-across 59 links with every fee known: median gap 0.0100 before fees, 0.0075 after (2 links with a fee unknown, left out)
+skewtape sample 2026-12-22 (static, dated): 2026-12-15 to 2026-12-22
+matched events read: 292; resolving alike: 282
+links resolving alike with common hours: 23; hours: 256 (225 with a carried price)
+across 22 links with every fee known: median gap 0.0110 before fees, 0.0077 after (1 links with a fee unknown, left out)
 ```
 
 ## Run it in five minutes
@@ -26,7 +26,7 @@ bun install
 bun run example
 ```
 
-The first run downloads the sample (8 MB), checks its sha256 and each file's checksum, and prints the block above. It keeps the sample in `~/.cache/plugin-skewtape` (under `$XDG_CACHE_HOME` when that is set); the next run reads that copy, after checking that it is still the one its zip held.
+The first run downloads the sample (2.5 MB), checks its sha256 and each file's checksum, and prints the block above. It keeps the sample in `~/.cache/plugin-skewtape` (under `$XDG_CACHE_HOME` when that is set); the next run reads that copy, after checking that it is still the one its zip held.
 
 To read a sample you unzipped yourself, of any date, give the example its folder. This one is the newest sample, which needs no key:
 
@@ -250,10 +250,10 @@ It is notebook 01 of the skewtape sample, as a function. The code is `src/backte
 
 - **No orders.** The plugin reads data and quotes; it routes and places nothing.
 - **Caps.** A list returns at most 100 rows a call, a backtest takes at most 50 trades, a watch lasts at most 60 seconds and 100 messages. Every call counts on your key's monthly quota.
-- **The sample: one week.** It covers seven days and about 260 matched events. That is too short to draw a rule about the market from.
+- **The sample: one week.** It covers seven days and about 290 matched events. That is too short to draw a rule about the market from.
 - **The sample: hourly candles.** Orders and depth are not in the sample, so its gap is a measure of closing prices, not of what a fill would have paid.
 - **Fees from the schedule,** not from each fill. A venue rounds each order's fee, so a real fill can differ by a fraction of a cent.
-- **The sample date is pinned.** The code pins the sample of 2026-12-07 and its sha256, and that sample is kept for good. Other dates stay unless withdrawn: when one is gone, `fetchSample` says so, and `newestSampleDate()` tells you the newest. Pass a date and its sha256 to use another.
+- **The sample date is pinned.** The code pins the sample of 2026-12-22 and its sha256, and that sample is kept for good. Other dates stay unless withdrawn: when one is gone, `fetchSample` says so, and `newestSampleDate()` tells you the newest. Pass a date and its sha256 to use another.
 - **Licence of the data.** The code is MIT. What you may do with the data your key reads is your plan's licence, on [skewtape.com](https://skewtape.com). The sample keeps its own licence: personal and research use. It ships in the zip as `LICENSE.md`, with `ATTRIBUTION.md`.
 
 ## Tests
@@ -271,7 +271,7 @@ The live tests run on your key (`SKEWTAPE_API_KEY`) against `api.skewtape.com`, 
 bun test src/__tests__/live.test.ts
 ```
 
-One more test reads the pinned sample from the live route (8 MB, no key) and checks that it prints the block above:
+One more test reads the pinned sample from the live route (2.5 MB, no key) and checks that it prints the block above:
 
 ```bash
 SKEWTAPE_NETWORK=1 bun test src/__tests__/readme.test.ts

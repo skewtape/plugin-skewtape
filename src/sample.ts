@@ -21,8 +21,8 @@ import { SampleError, sha256Hex } from "./checksums";
 import { toSample, type SampleRows } from "./load";
 import type { Manifest, Sample } from "./backtest";
 
-export const PINNED_DATE = "2026-12-07";
-export const PINNED_SHA256 = "e495bcf95f226dfdaec974f2f17188a60bbd9cd7faff1d03763f7e309eaf3a24";
+export const PINNED_DATE = "2026-12-22";
+export const PINNED_SHA256 = "c831fab8dc341c2c9ae32061a0e96d58170c5b2a44a66fd7379e1b1835922f09";
 
 // SKEWTAPE_SAMPLE_URL replaces the address, for a mirror or a test server; each {date} in it is the sample's date.
 const SAMPLE_URL = (date: string) =>

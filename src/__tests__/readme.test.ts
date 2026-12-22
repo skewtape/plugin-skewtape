@@ -25,7 +25,7 @@ describe("the README", () => {
     const lines = block.split("\n");
     const [, links, hours] = /common hours: (\d+); hours: (\d+)/.exec(lines[2]) ?? [];
     const [, before, after] = /median gap ([\d.]+) before fees, ([\d.]+) after/.exec(lines[3]) ?? [];
-    const sentence = /On the sample of 7 Dec 2026: (\d+) links across venues, (\d+) hours, and a median gap of ([\d.]+)¢ before fees and ([\d.]+)¢ after/.exec(readme);
+    const sentence = /On the sample of 22 Dec 2026: (\d+) links across venues, (\d+) hours, and a median gap of ([\d.]+)¢ before fees and ([\d.]+)¢ after/.exec(readme);
     expect(sentence).not.toBeNull();
     expect(sentence!.slice(1)).toEqual([links, hours, (Number(before) * 100).toFixed(2), (Number(after) * 100).toFixed(2)]);
   });
@@ -58,7 +58,7 @@ describe("the README's recorded answers", () => {
 });
 
 // Reads the pinned sample from the live route GET /sample/{date}: SKEWTAPE_NETWORK=1 bun test. One download of
-// 8 MB, into a cache folder of its own. A route that is down or a sample that is gone fails it; it is not
+// 2.5 MB, into a cache folder of its own. A route that is down or a sample that is gone fails it; it is not
 // probed first, since each request to the route counts as a download.
 test.skipIf(process.env.SKEWTAPE_NETWORK !== "1")("the README block is the action's output on the pinned sample, from the live route", async () => {
   const cache = mkdtempSync(join(tmpdir(), "plugin-skewtape-network-"));
