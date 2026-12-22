@@ -371,6 +371,10 @@ export function runBacktest(sample: Sample, carryHours = DEFAULT_CARRY_HOURS): B
   };
 }
 
+function countLinks(n: number): string {
+  return n === 1 ? `${n} link` : `${n} links`;
+}
+
 // The result as the lines the action and the example print.
 export function formatReport(r: BacktestResult): string {
   const lines = [
@@ -382,8 +386,8 @@ export function formatReport(r: BacktestResult): string {
     lines.push("no link has every fee known in this sample");
   } else {
     lines.push(
-      `across ${r.linksEveryFeeKnown} links with every fee known: median gap ${r.medianGap.toFixed(4)} before fees, ` +
-        `${r.medianGapAfterFees.toFixed(4)} after (${r.linksFeeUnknown} links with a fee unknown, left out)`,
+      `across ${countLinks(r.linksEveryFeeKnown)} with every fee known: median gap ${r.medianGap.toFixed(4)} before fees, ` +
+        `${r.medianGapAfterFees.toFixed(4)} after (${countLinks(r.linksFeeUnknown)} with a fee unknown, left out)`,
     );
   }
   return lines.join("\n");
