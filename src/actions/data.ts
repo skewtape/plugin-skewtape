@@ -31,7 +31,9 @@ const orderParam = param("order", "asc or desc.", { type: "string", enum: ["asc"
 // The answer's data, as the toolkit's tools answer: how many rows, whether more exist, the rows.
 const rowsData = (items: unknown[], more: boolean) => ({ count: items.length, more, items });
 
+// A venue whose rights are all none is named and no more: its dates, coverage and flags are not served.
 function venueLine(v: Venue): string {
+  if (v.rights.length > 0 && v.rights.every((r) => r.rights === "none")) return `${v.key}: not available at the moment`;
   const rights = v.rights
     .map((r) => `${r.kind} ${r.rights}${r.history_from ? ` from ${r.history_from.slice(0, 10)}` : ""}`)
     .join(", ");

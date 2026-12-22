@@ -220,7 +220,7 @@ Daily Polymarket candles of one past week:
 More rows exist: narrow the filters, or ask for a larger limit (at most 100 a call).
 ```
 
-The bundles a Pro key may download, cut here:
+The bundles a Pro key may download:
 
 `SKEWTAPE_LIST_BUNDLES` with `{}`
 

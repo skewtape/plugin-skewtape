@@ -107,6 +107,14 @@ export function section(r: Recorded): string {
   return `\`${r.name}\` with \`${JSON.stringify(r.parameters)}\`\n\n\`\`\`text\n${r.text}\n\`\`\``;
 }
 
+// A run's lines in the README: its sentence and its block, the bundles block cut, and its sentence then says so.
+export function excerptOf(r: Recorded): string[] {
+  if (r.name !== listBundles.name) return ["", r.readme!, "", section(r)];
+  const text = cutBundles(r.text);
+  const readme = text === r.text ? r.readme! : r.readme!.replace(/:$/, ", cut here:");
+  return ["", readme, "", section({ ...r, text })];
+}
+
 // The README with its excerpt of the run between the markers.
 export function readmeWith(readme: string, excerpt: string): string {
   if (readme.split(README_START).length !== 2 || readme.split(README_END).length !== 2) {
@@ -188,7 +196,7 @@ export async function main(): Promise<void> {
   const provider = await capabilitiesProvider.get(runtime, memory, {} as State);
   const plan = String(provider.values?.skewtapePlan ?? "unknown");
   const planName = plan.charAt(0).toUpperCase() + plan.slice(1);
-  await record("Bundles this key may download", listBundles, {}, `The bundles a ${planName} key may download, cut here:`);
+  await record("Bundles this key may download", listBundles, {}, `The bundles a ${planName} key may download:`);
   const resolved = (steps.data as { items?: { venue: string; market_id: string }[] } | undefined)?.items?.[0];
   if (resolved) {
     // The market's first outcome token, read and not recorded: the trade needs its id.
@@ -237,9 +245,7 @@ export async function main(): Promise<void> {
     "```text",
     providerText,
     "```",
-    ...runs
-      .filter((r) => r.readme)
-      .flatMap((r) => ["", r.readme!, "", section(r.name === listBundles.name ? { ...r, text: cutBundles(r.text) } : r)]),
+    ...runs.filter((r) => r.readme).flatMap(excerptOf),
   ].join("\n");
   const readmeUrl = new URL("../README.md", import.meta.url);
   writeFileSync(readmeUrl, readmeWith(readFileSync(readmeUrl, "utf8"), excerpt));

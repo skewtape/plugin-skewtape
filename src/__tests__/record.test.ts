@@ -5,7 +5,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { clip } from "../format";
-import { cutBundles, LEFT_OUT, README_END, README_START, readmeWith, textsOf, withoutText } from "../record";
+import { listBundles } from "../actions/bundles";
+import { cutBundles, excerptOf, LEFT_OUT, README_END, README_START, readmeWith, textsOf, withoutText } from "../record";
 
 const LONG = `Will Example City's average temperature in 2026 be above 15.0 C? ${"More words on the rule. ".repeat(30)}`;
 
@@ -60,6 +61,23 @@ describe("cutBundles", () => {
         "  - ...",
       ].join("\n"),
     );
+  });
+});
+
+describe("excerptOf", () => {
+  const run = (text: string) => ({ asked: "Bundles", readme: "The bundles a Pro key may download:", name: listBundles.name, parameters: {}, text });
+
+  test("a cut bundles block says so in its sentence", () => {
+    const text = ["1 bundles:", "- b: 5 files", "  - a", "  - b", "  - c", "  - d"].join("\n");
+    const [, readme, , block] = excerptOf(run(text));
+    expect(readme).toBe("The bundles a Pro key may download, cut here:");
+    expect(block).toContain("(cut here:");
+  });
+
+  test("a block with nothing to cut is shown whole, and its sentence does not say cut", () => {
+    const [, readme, , block] = excerptOf(run("No bundles matched."));
+    expect(readme).toBe("The bundles a Pro key may download:");
+    expect(block).toEndWith("```text\nNo bundles matched.\n```");
   });
 });
 

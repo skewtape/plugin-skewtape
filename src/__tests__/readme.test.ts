@@ -40,7 +40,8 @@ describe("the README's recorded answers", () => {
     const blocks = [...excerpt.matchAll(/```text\n([\s\S]*?)\n```/g)].map((m) => m[1]);
     expect(blocks.length).toBe(6);
     const whole = blocks.filter((b) => !b.includes("(cut here:"));
-    expect(whole.length).toBe(5);
+    // The bundles block is cut when it names more than three files, and the sentence before it says so.
+    expect(whole.length).toBe(excerpt.includes(", cut here:") ? 5 : 6);
     for (const block of whole) expect(recorded).toContain(`\`\`\`text\n${block}\n\`\`\``);
   });
 

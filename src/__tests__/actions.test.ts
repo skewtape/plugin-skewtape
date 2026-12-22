@@ -106,20 +106,30 @@ describe("every action", () => {
 });
 
 describe("venues", () => {
-  test("lists each venue with its rights, sending the key", async () => {
+  test("lists each venue with its rights, sending the key; a venue with none is named alone", async () => {
     const seen = routes({
       "GET /v1/venues": () =>
         json({
           data: [
             {
-              key: "kalshi",
+              key: "polymarket",
               beta: false,
               flags: [],
               rights: [
-                { kind: "markets", rights: "raw", history_from: "2021-07-01T00:00:00Z" },
+                { kind: "markets", rights: "raw", history_from: "2020-06-01T00:00:00Z" },
                 { kind: "trades", rights: "raw" },
               ],
-              coverage: { coverage_percent: 99.61077540071729, closed_markets: 10, computed_at: null, with_final_resolution: 9 },
+              coverage: { coverage_percent: 97.54, closed_markets: 10, computed_at: null, with_final_resolution: 9 },
+            },
+            {
+              key: "examplevenue",
+              beta: true,
+              flags: ["no_trades_feed"],
+              rights: [
+                { kind: "markets", rights: "none", history_from: "2021-01-01T00:00:00Z" },
+                { kind: "trades", rights: "none" },
+              ],
+              coverage: { coverage_percent: 90, closed_markets: 10, computed_at: null, with_final_resolution: 9 },
             },
             { key: "myriad", beta: true, flags: ["no_trades_feed"], rights: [{ kind: "markets", rights: "raw" }] },
           ],
@@ -129,8 +139,9 @@ describe("venues", () => {
     expect(result.success).toBe(true);
     expect(result.text).toBe(
       [
-        "2 venues:",
-        "- kalshi: markets raw from 2021-07-01, trades raw; 99.6% of closed markets carry a final resolution",
+        "3 venues:",
+        "- polymarket: markets raw from 2020-06-01, trades raw; 97.5% of closed markets carry a final resolution",
+        "- examplevenue: not available at the moment",
         "- myriad (beta): markets raw; flags no_trades_feed",
       ].join("\n"),
     );
