@@ -35,7 +35,7 @@ jobs:
       - name: Unit tests
         run: bun test
 
-      # Reads the pinned sample from the live route: one download of 8 MB.
+      # Reads the pinned sample from the live route: one download of 2.5 MB.
       - name: Network test
         run: SKEWTAPE_NETWORK=1 bun test src/__tests__/readme.test.ts
 
