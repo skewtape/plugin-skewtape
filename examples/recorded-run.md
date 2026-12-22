@@ -1,6 +1,6 @@
 # A recorded run
 
-Recorded on 2026-12-22 02:10 UTC with plugin-skewtape 0.2.0 (bun run record), on a key whose answers point to the pro plan. Static: these are the answers of that run, on past windows, not live data. The text after each request is what the action gave the agent, with each market's text written "(text left out)".
+Recorded on 2026-12-22 02:38 UTC with plugin-skewtape 0.2.0 (bun run record), on a key whose answers point to the pro plan. Static: these are the answers of that run, on past windows, not live data. The text after each request is what the action gave the agent, with each market's text written "(text left out)".
 
 ### What the provider tells the agent
 
@@ -17,7 +17,7 @@ Plan: pro (from the rate the API advertises, 25 calls a second). It reads everyt
 ```text
 8 venues:
 - hyperliquid (beta): markets raw from 2026-11-15, trades raw from 2026-11-15, resolutions raw from 2026-11-15; 98.5% of closed markets carry a final resolution
-- kalshi: markets none from 2021-06-30, trades none from 2021-06-30, resolutions none from 2021-07-03; 99.6% of closed markets carry a final resolution
+- kalshi: not available at the moment
 - limitless (beta): markets raw from 2024-06-17, trades raw from 2025-02-06, resolutions raw from 2024-06-17; 100.0% of closed markets carry a final resolution
 - myriad (beta): markets raw from 2025-07-04, trades raw from 2025-07-04, resolutions raw from 2025-07-04; 100.0% of closed markets carry a final resolution
 - opinion (beta): markets raw from 2025-10-16, trades raw from 2025-10-22, resolutions raw from 2026-01-23; 96.1% of closed markets carry a final resolution; flags volume_quality_flagged
