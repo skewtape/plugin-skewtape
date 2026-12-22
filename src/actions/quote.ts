@@ -18,11 +18,18 @@ export const quote: Action = skewtapeAction({
   similes: ["SKEWTAPE_BEST_VENUE", "BEST_PRICE_ACROSS_VENUES", "CROSS_VENUE_QUOTE"],
   description:
     "Quote a size of one outcome of a matched event across its venues: the best venue, or a split across venues, once " +
-    "each venue's taker fee is counted, read from the venues' order books when asked. It places no order.",
+    "each venue's taker fee is counted, read from the venues' order books when asked. It places no order. Outcomes are " +
+    "named by the event's first active member, as its venue labels them; SKEWTAPE_GET_MATCHED_EVENT shows each member's outcomes.",
   asks: /quote|best (venue|price)|cheapest|how much (to|would)|cost to (buy|sell)/i,
   parameters: [
     param("event_id", "The matched event's id.", { type: "string" }, true),
-    param("outcome", 'The outcome to take: "yes" or "no", as the members\' outcome maps name it.', { type: "string" }, true),
+    param(
+      "outcome",
+      "The outcome to take, by the event's own name for it: its first active member's outcome labels, such as Yes and No " +
+        "or the two teams. An unknown name answers with the event's names.",
+      { type: "string" },
+      true,
+    ),
     param("side", "buy or sell.", { type: "string", enum: ["buy", "sell"] }, true),
     param("size", "Contracts, more than 0, up to six decimals.", { type: "number", minimum: 0 }, true),
     param("allow_rule_mismatch", "true quotes members whose rules differ, with a warning; false by default.", { type: "boolean" }),
@@ -58,7 +65,7 @@ export const quote: Action = skewtapeAction({
     return { text: lines.join("\n"), data: q };
   },
   example: {
-    user: "What is the cheapest way to buy 200 yes on matched event me_01J8?",
-    agent: "I will quote 200 yes across that matched event's venues, fees counted.",
+    user: "What is the cheapest way to buy 200 Yes on matched event me_01J8?",
+    agent: "I will quote 200 Yes across that matched event's venues, fees counted.",
   },
 });

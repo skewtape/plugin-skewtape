@@ -22,7 +22,7 @@ const limitParam = param("limit", `How many rows to return: 1 to ${ROWS.cap}, ${
   minimum: 1,
   maximum: ROWS.cap,
 });
-const venueParam = param("venue", "A venue key, such as polymarket or kalshi (the venues action lists them).", {
+const venueParam = param("venue", "A venue key, such as polymarket or limitless (the venues action lists them).", {
   type: "string",
 });
 const timeSchema = { type: "string", description: "ISO 8601, such as 2026-11-02 or 2026-11-02T14:00:00Z (UTC if no zone)" };
@@ -31,7 +31,9 @@ const orderParam = param("order", "asc or desc.", { type: "string", enum: ["asc"
 // The answer's data, as the toolkit's tools answer: how many rows, whether more exist, the rows.
 const rowsData = (items: unknown[], more: boolean) => ({ count: items.length, more, items });
 
+// A venue whose rights are all none is named and no more: its dates, coverage and flags are not served.
 function venueLine(v: Venue): string {
+  if (v.rights.length > 0 && v.rights.every((r) => r.rights === "none")) return `${v.key}: not available at the moment`;
   const rights = v.rights
     .map((r) => `${r.kind} ${r.rights}${r.history_from ? ` from ${r.history_from.slice(0, 10)}` : ""}`)
     .join(", ");
@@ -244,7 +246,7 @@ export const matchedEvents: Action = skewtapeAction({
     return { text: listing("matched events", rows, eventLine, more, ROWS.cap), data: rowsData(rows, more) };
   },
   example: {
-    user: "Which events are listed on both Polymarket and Kalshi and resolve alike?",
+    user: "Which events are listed on both Polymarket and Limitless and resolve alike?",
     agent: "I will list skewtape's matched events whose markets resolve alike.",
   },
 });
@@ -321,7 +323,7 @@ export const fills: Action = skewtapeAction({
     return { text: listing("fills", rows, fillLine, more, ROWS.cap), data: rowsData(rows, more) };
   },
   example: {
-    user: "Show the trades on kalshi market KXFED-26DEC since 2026-11-02.",
+    user: "Show the trades on polymarket market 0x8b2e5f0c since 2026-11-02.",
     agent: "I will list that market's fills since 2 November 2026.",
   },
 });
@@ -426,8 +428,8 @@ export const resolutions: Action = skewtapeAction({
     return { text: listing("resolution steps", rows, resolutionLine, more, ROWS.cap), data: rowsData(rows, more) };
   },
   example: {
-    user: "How did kalshi markets resolve after 2026-11-01?",
-    agent: "I will list kalshi's resolution steps since 1 November 2026.",
+    user: "How did limitless markets resolve after 2026-11-01?",
+    agent: "I will list limitless's resolution steps since 1 November 2026.",
   },
 });
 
@@ -452,5 +454,5 @@ export const fees: Action = skewtapeAction({
     const { rows, more } = await firstRows<Fee>((page) => sk.fees({ ...page, ...(venue ? { venue } : {}) }), n);
     return { text: listing("fee rows", rows, feeLine, more, ROWS.cap), data: rowsData(rows, more) };
   },
-  example: { user: "What are kalshi's taker fees?", agent: "I will list kalshi's fee schedule from skewtape." },
+  example: { user: "What are polymarket's taker fees?", agent: "I will list polymarket's fee schedule from skewtape." },
 });

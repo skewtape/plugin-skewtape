@@ -106,20 +106,30 @@ describe("every action", () => {
 });
 
 describe("venues", () => {
-  test("lists each venue with its rights, sending the key", async () => {
+  test("lists each venue with its rights, sending the key; a venue with none is named alone", async () => {
     const seen = routes({
       "GET /v1/venues": () =>
         json({
           data: [
             {
-              key: "kalshi",
+              key: "polymarket",
               beta: false,
               flags: [],
               rights: [
-                { kind: "markets", rights: "raw", history_from: "2021-07-01T00:00:00Z" },
+                { kind: "markets", rights: "raw", history_from: "2020-06-01T00:00:00Z" },
                 { kind: "trades", rights: "raw" },
               ],
-              coverage: { coverage_percent: 99.61077540071729, closed_markets: 10, computed_at: null, with_final_resolution: 9 },
+              coverage: { coverage_percent: 97.54, closed_markets: 10, computed_at: null, with_final_resolution: 9 },
+            },
+            {
+              key: "examplevenue",
+              beta: true,
+              flags: ["no_trades_feed"],
+              rights: [
+                { kind: "markets", rights: "none", history_from: "2021-01-01T00:00:00Z" },
+                { kind: "trades", rights: "none" },
+              ],
+              coverage: { coverage_percent: 90, closed_markets: 10, computed_at: null, with_final_resolution: 9 },
             },
             { key: "myriad", beta: true, flags: ["no_trades_feed"], rights: [{ kind: "markets", rights: "raw" }] },
           ],
@@ -129,8 +139,9 @@ describe("venues", () => {
     expect(result.success).toBe(true);
     expect(result.text).toBe(
       [
-        "2 venues:",
-        "- kalshi: markets raw from 2021-07-01, trades raw; 99.6% of closed markets carry a final resolution",
+        "3 venues:",
+        "- polymarket: markets raw from 2020-06-01, trades raw; 97.5% of closed markets carry a final resolution",
+        "- examplevenue: not available at the moment",
         "- myriad (beta): markets raw; flags no_trades_feed",
       ].join("\n"),
     );
@@ -318,6 +329,57 @@ describe("quote", () => {
     expect(result.text).toContain("it places nothing");
     expect(seen.find((s) => s.url.host === "clob.polymarket.com")?.headers.get("x-api-key")).toBeNull();
     expect(seen.every((s) => s.method === "GET")).toBe(true);
+  });
+
+  // A member of a quote context whose outcomes are names, mapped to the event's eventNames.
+  const member = (venue: string, marketId: string, names: string[], eventNames: string[]) => ({
+    venue,
+    market_id: marketId,
+    blocked: false,
+    block_reason_code: null,
+    fee: null,
+    fee_category: null,
+    fee_per: "order",
+    fee_status: "no_row",
+    outcome_map: Object.fromEntries(names.map((n, i) => [n, eventNames[i]])),
+    tokens: names.map((n, i) => ({ label: n, token_id: String(111 * (i + 1)) })),
+  });
+  const context = (...members: ReturnType<typeof member>[]) =>
+    json({
+      as_of: "2026-12-02T10:00:00Z",
+      event_id: "me_test_2",
+      question_canonical: "Example game on 3 Nov 2026",
+      resolution_equal: true,
+      rule_note: "",
+      members,
+    });
+  const book = () => json({ asks: [{ price: "0.42", size: "500" }], bids: [], min_order_size: "5" });
+  const limitless = "0x" + "ab".repeat(32);
+
+  test("takes a Polymarket-first event by its team names", async () => {
+    const teams = ["Northside", "Southside"];
+    routes({
+      "GET /v1/quote-context/me_test_2": () =>
+        context(member("polymarket", "0xabc", teams, teams), member("limitless", limitless, ["Yes", "No"], teams)),
+      "GET clob.polymarket.com/book": book,
+    });
+    const result = await run(quote, { event_id: "me_test_2", outcome: "Northside", side: "buy", size: 100 });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain('contracts of "Northside" on me_test_2:');
+    expect(result.text).toContain("- polymarket 0xabc: 100 contracts at 0.42");
+  });
+
+  test("takes a Limitless-first event by its labels, and an unknown name answers with them", async () => {
+    routes({
+      "GET /v1/quote-context/me_test_2": () =>
+        context(member("limitless", limitless, ["Yes", "No"], ["Yes", "No"]), member("polymarket", "0xabc", ["1", "2"], ["Yes", "No"])),
+      "GET clob.polymarket.com/book": book,
+    });
+    const result = await run(quote, { event_id: "me_test_2", outcome: "Yes", side: "buy", size: 100 });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("- polymarket 0xabc: 100 contracts at 0.42");
+    const wrong = await run(quote, { event_id: "me_test_2", outcome: "yes", side: "buy", size: 100 });
+    expect(wrong.text).toContain("is not one of the event's: Yes, No");
   });
 
   test("a size of 0 is refused", async () => {
