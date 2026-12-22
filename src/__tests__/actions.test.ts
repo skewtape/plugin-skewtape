@@ -320,6 +320,57 @@ describe("quote", () => {
     expect(seen.every((s) => s.method === "GET")).toBe(true);
   });
 
+  // A member of a quote context whose outcomes are names, mapped to the event's eventNames.
+  const member = (venue: string, marketId: string, names: string[], eventNames: string[]) => ({
+    venue,
+    market_id: marketId,
+    blocked: false,
+    block_reason_code: null,
+    fee: null,
+    fee_category: null,
+    fee_per: "order",
+    fee_status: "no_row",
+    outcome_map: Object.fromEntries(names.map((n, i) => [n, eventNames[i]])),
+    tokens: names.map((n, i) => ({ label: n, token_id: String(111 * (i + 1)) })),
+  });
+  const context = (...members: ReturnType<typeof member>[]) =>
+    json({
+      as_of: "2026-12-02T10:00:00Z",
+      event_id: "me_test_2",
+      question_canonical: "Example game on 3 Nov 2026",
+      resolution_equal: true,
+      rule_note: "",
+      members,
+    });
+  const book = () => json({ asks: [{ price: "0.42", size: "500" }], bids: [], min_order_size: "5" });
+  const limitless = "0x" + "ab".repeat(32);
+
+  test("takes a Polymarket-first event by its team names", async () => {
+    const teams = ["Northside", "Southside"];
+    routes({
+      "GET /v1/quote-context/me_test_2": () =>
+        context(member("polymarket", "0xabc", teams, teams), member("limitless", limitless, ["Yes", "No"], teams)),
+      "GET clob.polymarket.com/book": book,
+    });
+    const result = await run(quote, { event_id: "me_test_2", outcome: "Northside", side: "buy", size: 100 });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain('contracts of "Northside" on me_test_2:');
+    expect(result.text).toContain("- polymarket 0xabc: 100 contracts at 0.42");
+  });
+
+  test("takes a Limitless-first event by its labels, and an unknown name answers with them", async () => {
+    routes({
+      "GET /v1/quote-context/me_test_2": () =>
+        context(member("limitless", limitless, ["Yes", "No"], ["Yes", "No"]), member("polymarket", "0xabc", ["1", "2"], ["Yes", "No"])),
+      "GET clob.polymarket.com/book": book,
+    });
+    const result = await run(quote, { event_id: "me_test_2", outcome: "Yes", side: "buy", size: 100 });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("- polymarket 0xabc: 100 contracts at 0.42");
+    const wrong = await run(quote, { event_id: "me_test_2", outcome: "yes", side: "buy", size: 100 });
+    expect(wrong.text).toContain("is not one of the event's: Yes, No");
+  });
+
   test("a size of 0 is refused", async () => {
     const seen = routes({});
     const result = await run(quote, { event_id: "me_test_1", outcome: "yes", side: "buy", size: 0 });
